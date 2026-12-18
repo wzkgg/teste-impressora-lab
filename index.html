@@ -1,1 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Impressora de Fotos</title>
+    <link rel="stylesheet" href="style.css?v=20261217" />
+</head>
+<body>
+    <div id="canvas-container"></div>
+    <div id="flash" class="camera-flash"></div>
 
+    <header class="hud-top">
+        <div class="hud-left">
+            <button id="toggle-live-menu" class="btn-icon hud-auto-hide" type="button" aria-label="Configurar live" title="Configurar live">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="4" y1="6" x2="20" y2="6"></line>
+                    <circle cx="9" cy="6" r="2"></circle>
+                    <line x1="4" y1="12" x2="20" y2="12"></line>
+                    <circle cx="15" cy="12" r="2"></circle>
+                    <line x1="4" y1="18" x2="20" y2="18"></line>
+                    <circle cx="11" cy="18" r="2"></circle>
+                </svg>
+            </button>
+        </div>
+
+        <div class="hud-actions">
+            <div id="total-printed" class="counter-badge hud-auto-hide">0 FOTOS</div>
+
+            <button id="toggle-pause" class="btn-icon hud-auto-hide" type="button" aria-label="Pausar ou retomar" title="Pausar ou retomar">
+                <svg id="pause-icon-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                    <rect x="6" y="5" width="4" height="14" rx="1"></rect>
+                    <rect x="14" y="5" width="4" height="14" rx="1"></rect>
+                </svg>
+            </button>
+
+            <button id="toggle-hud" class="btn-icon" type="button" aria-label="Alternar HUD" title="Alternar HUD">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <section id="live-control-menu" class="live-drawer hud-auto-hide" aria-label="Controle da live">
+        <div class="drawer-head">
+            <span class="drawer-title">CONEXÃO DA LIVE</span>
+            <div class="drawer-head-actions">
+                <button id="hide-live-control-btn" class="drawer-ghost-btn" type="button">Ocultar da tela</button>
+                <button id="close-live-menu" class="drawer-close-btn" type="button" aria-label="Fechar painel">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <label class="field-label" for="tiktok-handle-input">@ da live</label>
+        <div class="input-group">
+            <input
+                id="tiktok-handle-input"
+                class="handle-input"
+                type="text"
+                placeholder="@usuario"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+            />
+            <button id="connect-tiktok-btn" class="primary-btn" type="button">Aplicar</button>
+        </div>
+
+        <div id="live-target-feedback" class="status-line">Aguardando @ da live</div>
+
+        <div class="drawer-footer-actions">
+            <button id="menu-pause-btn" class="secondary-btn" type="button">Pausar</button>
+            <button id="clear-queue-btn" class="secondary-btn danger" type="button">Limpar fila</button>
+        </div>
+    </section>
+
+    <button id="restore-live-control-btn" class="restore-pill hud-auto-hide" type="button">
+        Mostrar controle da live
+    </button>
+
+    <div id="queue-status" class="queue-pill hud-auto-hide">Fila: 0</div>
+
+    <script type="module" src="script.js?v=20261217"></script>
+</body>
+</html>
