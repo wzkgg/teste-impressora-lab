@@ -45,7 +45,7 @@ function makeToonMat(color, extra = {}) {
   });
 }
 
-function addOutline(mesh, scale = 1.03, color = 0x090a0d) {
+function addOutline(mesh, scale = 1.03, color = 0x111216) {
   const outline = new THREE.Mesh(
     mesh.geometry,
     new THREE.MeshBasicMaterial({ color, side: THREE.BackSide })
@@ -88,19 +88,19 @@ function makeExtrude(w, d, h, r, bevel, mat, outline = true) {
   return mesh;
 }
 
-// --- TEXTURAS PROCEDURAIS (MADEIRA + PAPEL DE PAREDE + MONITOR) ---
+// --- TEXTURAS PROCEDURAIS (MADEIRA + PAREDE ESCRITÓRIO + MONITOR) ---
 function createWoodTexture() {
   const c = document.createElement("canvas");
   c.width = 1024;
   c.height = 512;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#6e472b";
+  ctx.fillStyle = "#7a5233";
   ctx.fillRect(0, 0, 1024, 512);
 
   for (let i = 0; i < 180; i++) {
     const y = (i / 180) * 512;
     const tone = Math.sin(i * 0.45) * 14 + (Math.random() - 0.5) * 18;
-    ctx.strokeStyle = tone > 0 ? `rgba(175,122,78,0.22)` : `rgba(42,24,12,0.26)`;
+    ctx.strokeStyle = tone > 0 ? "rgba(195,142,96,0.22)" : "rgba(48,28,14,0.26)";
     ctx.lineWidth = 1.5 + Math.random() * 3.5;
     ctx.beginPath();
     ctx.moveTo(0, y);
@@ -110,8 +110,7 @@ function createWoodTexture() {
     ctx.stroke();
   }
 
-  // Junções sutis de tábuas
-  ctx.fillStyle = "rgba(22,12,6,0.28)";
+  ctx.fillStyle = "rgba(26,14,6,0.25)";
   [128, 256, 384].forEach((y) => ctx.fillRect(0, y, 1024, 2));
 
   const tex = new THREE.CanvasTexture(c);
@@ -121,49 +120,35 @@ function createWoodTexture() {
   return tex;
 }
 
-function createWallpaperTexture() {
+function createOfficeWallTexture() {
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#201d2e";
+
+  // Tom de parede de escritório real (cinza-bege quente)
+  ctx.fillStyle = "#3a3836";
   ctx.fillRect(0, 0, 512, 512);
 
-  // Padrão de papel de parede estilizado (linhas + losangos discretos)
-  ctx.strokeStyle = "rgba(244,114,182,0.12)";
-  ctx.lineWidth = 2;
-  for (let x = 0; x < 512; x += 64) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, 512);
-    ctx.stroke();
+  // Textura sutil de pintura/gesso
+  for (let i = 0; i < 6500; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const a = Math.random() * 0.045;
+    ctx.fillStyle = Math.random() > 0.5 ? `rgba(255,248,235,${a})` : `rgba(20,18,16,${a})`;
+    ctx.fillRect(x, y, 2, 2);
   }
 
-  ctx.strokeStyle = "rgba(125,211,252,0.12)";
-  for (let y = -512; y < 1024; y += 64) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(512, y + 256);
-    ctx.stroke();
-  }
-
-  for (let y = 32; y < 512; y += 64) {
-    for (let x = 32; x < 512; x += 64) {
-      ctx.fillStyle = "rgba(255,255,255,0.06)";
-      ctx.beginPath();
-      ctx.moveTo(x, y - 7);
-      ctx.lineTo(x + 7, y);
-      ctx.lineTo(x, y + 7);
-      ctx.lineTo(x - 7, y);
-      ctx.closePath();
-      ctx.fill();
-    }
+  // Painéis verticais discretos de parede
+  ctx.fillStyle = "rgba(255,255,255,0.03)";
+  for (let x = 0; x < 512; x += 128) {
+    ctx.fillRect(x, 0, 2, 512);
   }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(7, 3);
+  tex.repeat.set(5, 2);
   return tex;
 }
 
@@ -172,51 +157,44 @@ function createMonitorTexture() {
   c.width = 512;
   c.height = 320;
   const ctx = c.getContext("2d");
-  const g = ctx.createLinearGradient(0, 0, 512, 320);
-  g.addColorStop(0, "#121833");
-  g.addColorStop(1, "#2a1238");
-  ctx.fillStyle = g;
+  ctx.fillStyle = "#18212f";
   ctx.fillRect(0, 0, 512, 320);
 
-  // Barra superior estilo dashboard
-  ctx.fillStyle = "rgba(255,255,255,0.08)";
-  ctx.fillRect(18, 16, 476, 36);
-  ctx.fillStyle = "#f472b6";
-  ctx.fillRect(34, 28, 12, 12);
-  ctx.fillStyle = "#38bdf8";
-  ctx.fillRect(56, 28, 12, 12);
+  // Barra superior
+  ctx.fillStyle = "rgba(255,255,255,0.1)";
+  ctx.fillRect(18, 16, 476, 34);
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "700 18px sans-serif";
+  ctx.fillText("LIVE STUDIO MONITOR", 32, 39);
 
-  // Gráficos de live/fila
-  ctx.fillStyle = "rgba(56,189,248,0.22)";
-  ctx.fillRect(26, 74, 290, 175);
-  ctx.strokeStyle = "#38bdf8";
+  // Janela de gráfico sóbria
+  ctx.fillStyle = "rgba(255,255,255,0.06)";
+  ctx.fillRect(26, 70, 290, 180);
+  ctx.strokeStyle = "#60a5fa";
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(38, 215);
-  ctx.lineTo(105, 165);
-  ctx.lineTo(165, 185);
-  ctx.lineTo(235, 118);
-  ctx.lineTo(304, 140);
+  ctx.moveTo(40, 210);
+  ctx.lineTo(105, 168);
+  ctx.lineTo(165, 184);
+  ctx.lineTo(235, 122);
+  ctx.lineTo(302, 140);
   ctx.stroke();
 
-  ctx.fillStyle = "rgba(244,114,182,0.2)";
-  ctx.fillRect(334, 74, 152, 175);
+  // Status lateral
+  ctx.fillStyle = "rgba(255,255,255,0.06)";
+  ctx.fillRect(334, 70, 152, 180);
   ctx.fillStyle = "#f8fafc";
-  ctx.font = "800 28px sans-serif";
-  ctx.fillText("LIVE", 358, 122);
+  ctx.font = "800 24px sans-serif";
+  ctx.fillText("LIVE", 358, 118);
   ctx.fillStyle = "#4ade80";
-  ctx.font = "700 20px monospace";
-  ctx.fillText("SYNC OK", 358, 162);
+  ctx.font = "700 18px monospace";
+  ctx.fillText("SYNC OK", 358, 156);
 
-  // Dock inferior
-  ctx.fillStyle = "rgba(15,23,42,0.85)";
-  ctx.fillRect(120, 272, 272, 30);
-  ctx.fillStyle = "#f472b6";
-  ctx.fillRect(142, 279, 24, 16);
-  ctx.fillStyle = "#38bdf8";
-  ctx.fillRect(184, 279, 24, 16);
-  ctx.fillStyle = "#a855f7";
-  ctx.fillRect(226, 279, 24, 16);
+  // Barra inferior
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(0, 276, 512, 44);
+  ctx.fillStyle = "#64748b";
+  ctx.fillRect(16, 288, 90, 20);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -225,11 +203,10 @@ function createMonitorTexture() {
 
 // --- CENA ---
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x100e18);
-scene.fog = new THREE.FogExp2(0x100e18, 0.02);
+scene.background = new THREE.Color(0x232220);
+scene.fog = new THREE.FogExp2(0x232220, 0.018);
 
 const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 80);
-camera.position.set(0.35, 3.45, 10.2);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -237,47 +214,63 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.08;
 container.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.target.set(0, 2.55, -1.25);
 controls.minDistance = 4.5;
-controls.maxDistance = 16.5;
+controls.maxDistance = 20.0;
 controls.maxPolarAngle = Math.PI * 0.51;
-controls.update();
 
-// --- LUZES ---
-scene.add(new THREE.AmbientLight(0xe2e8f0, 0.72));
+// Adaptação automática para tela em pé (Galaxy A07 / portrait) vs deitada (PC)
+function applyResponsiveCamera() {
+  const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+  camera.aspect = aspect;
 
-const keyLight = new THREE.DirectionalLight(0xfff2dc, 1.85);
-keyLight.position.set(4.0, 8.8, 5.8);
+  if (aspect < 0.85) {
+    // Celular em pé (9:16 / A07)
+    camera.fov = 52;
+    camera.position.set(0.25, 3.85, 13.8);
+    controls.target.set(0, 2.75, -1.2);
+  } else {
+    // Desktop / paisagem
+    camera.fov = 40;
+    camera.position.set(0.35, 3.45, 10.2);
+    controls.target.set(0, 2.55, -1.25);
+  }
+
+  camera.updateProjectionMatrix();
+  controls.update();
+}
+applyResponsiveCamera();
+
+// --- LUZES DE ESCRITÓRIO (QUENTES E NATURAIS, SEM NEON) ---
+scene.add(new THREE.HemisphereLight(0xf5efe6, 0x2a2520, 0.85));
+
+const keyLight = new THREE.DirectionalLight(0xfff1dc, 1.85);
+keyLight.position.set(4.2, 9.0, 5.8);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(1024, 1024);
 keyLight.shadow.bias = -0.0005;
 scene.add(keyLight);
 
-const wallSpotLeft = new THREE.PointLight(0xf472b6, 18, 15, 1.6);
-wallSpotLeft.position.set(-4.6, 5.0, -4.6);
-scene.add(wallSpotLeft);
+const deskLampLight = new THREE.PointLight(0xffdfb0, 14, 10, 1.5);
+deskLampLight.position.set(-2.9, 3.1, -1.2);
+scene.add(deskLampLight);
 
-const wallSpotRight = new THREE.PointLight(0x38bdf8, 18, 15, 1.6);
-wallSpotRight.position.set(4.6, 5.0, -4.6);
-scene.add(wallSpotRight);
+const fillLight = new THREE.DirectionalLight(0xdce6f2, 0.65);
+fillLight.position.set(-5.0, 5.5, 3.5);
+scene.add(fillLight);
 
-const backRim = new THREE.PointLight(0xfde68a, 12, 12, 1.6);
-backRim.position.set(0, 3.0, -2.5);
-scene.add(backRim);
-
-// --- CHÃO + PAPEL DE PAREDE ---
+// --- CHÃO + PAREDE DE ESCRITÓRIO ---
 const floorCanvas = document.createElement("canvas");
 floorCanvas.width = floorCanvas.height = 512;
 const fCtx = floorCanvas.getContext("2d");
-fCtx.fillStyle = "#191624";
+fCtx.fillStyle = "#2b2723";
 fCtx.fillRect(0, 0, 512, 512);
-fCtx.strokeStyle = "rgba(255,255,255,0.06)";
+fCtx.strokeStyle = "rgba(0,0,0,0.18)";
 fCtx.lineWidth = 2;
 for (let i = 0; i <= 512; i += 64) {
   fCtx.beginPath();
@@ -296,16 +289,16 @@ floorTex.repeat.set(7, 7);
 
 const floor = new THREE.Mesh(
   new THREE.CircleGeometry(22, 64),
-  new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.84, metalness: 0.1 })
+  new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.86, metalness: 0.06 })
 );
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
 
-const wallpaperTex = createWallpaperTexture();
+const wallTex = createOfficeWallTexture();
 const wall = new THREE.Mesh(
   new THREE.PlaneGeometry(32, 14),
-  new THREE.MeshStandardMaterial({ map: wallpaperTex, roughness: 0.88 })
+  new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.92 })
 );
 wall.position.set(0, 5.6, -6.75);
 wall.receiveShadow = true;
@@ -313,64 +306,56 @@ scene.add(wall);
 
 const baseboard = new THREE.Mesh(
   new THREE.BoxGeometry(32, 0.36, 0.18),
-  makeToonMat(0x14121d)
+  makeToonMat(0x26211c)
 );
 baseboard.position.set(0, 0.18, -6.62);
 scene.add(baseboard);
 
-// Faixas laterais divididas para não cortarem os postes do varal
-const wallStripMat = new THREE.MeshBasicMaterial({ color: 0xf472b6 });
-[-5.6, 5.6].forEach((x) => {
-  const strip = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.08, 0.08), wallStripMat);
-  strip.position.set(x, 6.25, -6.58);
-  scene.add(strip);
-});
-
-// Quadro à esquerda
-const frameMat = makeToonMat(0x2d3548);
-const artFrame = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.2, 0.09), frameMat);
-artFrame.position.set(-5.55, 4.75, -6.55);
+// Quadro sóbrio de escritório à esquerda
+const frameMat = makeToonMat(0x2b2724);
+const artFrame = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.25, 0.09), frameMat);
+artFrame.position.set(-5.35, 4.75, -6.55);
 addOutline(artFrame, 1.03);
 scene.add(artFrame);
 
 const artCanvas = new THREE.Mesh(
-  new THREE.PlaneGeometry(1.52, 0.98),
-  new THREE.MeshBasicMaterial({ color: 0x2563eb })
+  new THREE.PlaneGeometry(1.62, 1.02),
+  new THREE.MeshBasicMaterial({ color: 0xcbd5e1 })
 );
-artCanvas.position.set(-5.55, 4.75, -6.49);
+artCanvas.position.set(-5.35, 4.75, -6.49);
 scene.add(artCanvas);
 
-// Prateleira alta com livros à direita
+// Prateleira de madeira com livros à direita
 const woodTex = createWoodTexture();
 const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.68, metalness: 0.05 });
 
 const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 0.54), woodMat);
-shelf.position.set(5.45, 4.65, -6.42);
+shelf.position.set(5.25, 4.65, -6.42);
 addOutline(shelf, 1.03);
 scene.add(shelf);
 
 [
-  [-0.82, 0.36, 0.24, 0xf472b6],
-  [-0.54, 0.42, 0.22, 0x38bdf8],
-  [-0.28, 0.32, 0.22, 0xf59e0b],
+  [-0.82, 0.36, 0.24, 0x64748b],
+  [-0.54, 0.42, 0.22, 0x475569],
+  [-0.28, 0.32, 0.22, 0x92400e],
   [0.65, 0.26, 0.45, 0x334155]
 ].forEach(([dx, h, w, hex]) => {
   const book = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.34), makeToonMat(hex));
-  book.position.set(5.45 + dx, 4.72 + h / 2, -6.42);
+  book.position.set(5.25 + dx, 4.72 + h / 2, -6.42);
   addOutline(book, 1.04);
   scene.add(book);
 });
 
-// --- MESA DE ESCRITÓRIO (ALTURA REAL + MADEIRA + PERNAS FINAS) ---
+// --- MESA DE ESCRITÓRIO (ALTURA REAL + MADEIRA) ---
 const deskGroup = new THREE.Group();
 scene.add(deskGroup);
 
-const deskEdgeMat = makeToonMat(0x232634);
-const darkMat = makeToonMat(0x1f2433);
+const deskEdgeMat = makeToonMat(0x26262a);
+const darkMat = makeToonMat(0x22252b);
 const shellMat = makeToonMat(0xe8e4dc);
-const accentMat = makeToonMat(0xf472b6);
+const accentMat = makeToonMat(0xc08457);
 const metalMat = makeToonMat(0x94a3b8);
-const brassMat = makeToonMat(0xf59e0b);
+const brassMat = makeToonMat(0xd99b26);
 
 const DESK_TOP_Y = 1.62;
 
@@ -394,13 +379,12 @@ const legGeo = new THREE.BoxGeometry(0.14, DESK_TOP_Y - 0.16, 0.14);
   deskGroup.add(leg);
 });
 
-// Barra de reforço traseira
 const backBar = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.09, 0.09), deskEdgeMat);
 backBar.position.set(0, DESK_TOP_Y - 0.28, -2.25);
 deskGroup.add(backBar);
 
-// Gaveteiro compacto sob a mesa à direita
-const cabinet = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.16, 1.55), makeToonMat(0x262b3b));
+// Gaveteiro sob a mesa à direita
+const cabinet = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.16, 1.55), makeToonMat(0x2c2f36));
 cabinet.position.set(3.45, 0.58, -0.95);
 cabinet.castShadow = true;
 cabinet.receiveShadow = true;
@@ -410,19 +394,18 @@ deskGroup.add(cabinet);
 // Tapete de mesa
 const deskMat = new THREE.Mesh(
   new THREE.BoxGeometry(5.6, 0.025, 2.25),
-  makeToonMat(0x141824)
+  makeToonMat(0x1f2229)
 );
 deskMat.position.set(-0.2, DESK_TOP_Y + 0.012, -0.68);
 deskMat.receiveShadow = true;
 deskGroup.add(deskMat);
 
-// --- SETUP DE PC LEGALZINHO (MONITOR + GABINETE + TECLADO + MOUSE) ---
+// --- SETUP DE PC DE ESCRITÓRIO ---
 const pcGroup = new THREE.Group();
 pcGroup.position.set(2.95, DESK_TOP_Y + 0.025, -1.25);
 pcGroup.rotation.y = -0.32;
 deskGroup.add(pcGroup);
 
-// Monitor
 const standFoot = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 0.42), darkMat);
 standFoot.position.set(0, 0.02, 0.12);
 pcGroup.add(standFoot);
@@ -444,28 +427,21 @@ const monitorScreen = new THREE.Mesh(
 monitorScreen.position.set(0, 1.04, 0.092);
 pcGroup.add(monitorScreen);
 
-// Gabinete gamer ao lado do monitor
-const tower = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.24, 1.12), makeToonMat(0x1a1f2e));
+// Gabinete sóbrio ao lado do monitor
+const tower = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.24, 1.12), makeToonMat(0x252830));
 tower.position.set(1.38, 0.62, -0.06);
 tower.castShadow = true;
 addOutline(tower, 1.03);
 pcGroup.add(tower);
 
-const towerLed = new THREE.Mesh(
-  new THREE.BoxGeometry(0.05, 1.04, 0.05),
-  new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+const powerLed = new THREE.Mesh(
+  new THREE.BoxGeometry(0.04, 0.08, 0.04),
+  new THREE.MeshBasicMaterial({ color: 0x4ade80 })
 );
-towerLed.position.set(1.1, 0.64, 0.51);
-pcGroup.add(towerLed);
+powerLed.position.set(1.1, 1.02, 0.51);
+pcGroup.add(powerLed);
 
-const towerFanLed = new THREE.Mesh(
-  new THREE.BoxGeometry(0.04, 0.04, 0.72),
-  new THREE.MeshBasicMaterial({ color: 0xf472b6 })
-);
-towerFanLed.position.set(1.1, 0.18, -0.06);
-pcGroup.add(towerFanLed);
-
-// Teclado + mouse na frente do monitor
+// Teclado + mouse
 const keyboard = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.05, 0.36), darkMat);
 keyboard.position.set(-0.05, 0.035, 0.78);
 addOutline(keyboard, 1.04);
@@ -477,12 +453,11 @@ addOutline(mouse, 1.05);
 pcGroup.add(mouse);
 
 // --- PROPS DE ESCRITÓRIO ---
-// Caneca
 const mugGroup = new THREE.Group();
 mugGroup.position.set(-2.55, DESK_TOP_Y + 0.025, -0.35);
 deskGroup.add(mugGroup);
 
-const mugBody = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.42, 16), makeToonMat(0xf8fafc));
+const mugBody = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.42, 16), makeToonMat(0xf4f1ea));
 mugBody.position.y = 0.21;
 mugBody.castShadow = true;
 addOutline(mugBody, 1.05);
@@ -492,12 +467,11 @@ const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 14), 
 coffee.position.y = 0.415;
 mugGroup.add(coffee);
 
-const handle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.032, 8, 16, Math.PI), makeToonMat(0xf8fafc));
+const handle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.032, 8, 16, Math.PI), makeToonMat(0xf4f1ea));
 handle.rotation.z = -Math.PI / 2;
 handle.position.set(0.21, 0.22, 0);
 mugGroup.add(handle);
 
-// Porta-canetas + canetas
 const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.46, 14), darkMat);
 holder.position.set(-3.18, DESK_TOP_Y + 0.255, -1.05);
 holder.castShadow = true;
@@ -505,8 +479,8 @@ addOutline(holder, 1.05);
 deskGroup.add(holder);
 
 [
-  [-0.05, 0.02, 0.36, 0xf472b6],
-  [0.05, -0.03, 0.32, 0x38bdf8],
+  [-0.05, 0.02, 0.36, 0x3b82f6],
+  [0.05, -0.03, 0.32, 0xef4444],
   [0.0, 0.07, 0.38, 0xf59e0b]
 ].forEach(([dx, dz, tilt, hex]) => {
   const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.65, 8), new THREE.MeshBasicMaterial({ color: hex }));
@@ -515,8 +489,7 @@ deskGroup.add(holder);
   deskGroup.add(pen);
 });
 
-// Caderno + pilha de folhas
-const notebook = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 1.18), makeToonMat(0x2563eb));
+const notebook = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 1.18), makeToonMat(0x2c4a70));
 notebook.position.set(1.55, DESK_TOP_Y + 0.06, 0.26);
 notebook.rotation.y = 0.22;
 notebook.castShadow = true;
@@ -556,7 +529,7 @@ const lineGroup = new THREE.Group();
 lineGroup.position.set(-0.25, 4.78, -2.25);
 scene.add(lineGroup);
 
-const poleMat = makeToonMat(0x2d3548);
+const poleMat = makeToonMat(0x2d323b);
 
 [-2.25, 2.25].forEach((x) => {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 4.15, 14), poleMat);
@@ -622,9 +595,9 @@ addOutline(tray, 1.03);
 printerGroup.add(tray);
 
 [
-  [0.74, 0xf472b6],
-  [0.98, 0x38bdf8],
-  [1.22, 0x4ade80]
+  [0.74, 0x3b82f6],
+  [0.98, 0x4ade80],
+  [1.22, 0xf59e0b]
 ].forEach(([x, hex]) => {
   const btn = new THREE.Mesh(
     new THREE.CylinderGeometry(0.06, 0.07, 0.07, 14),
@@ -649,7 +622,7 @@ function drawOled(statusText, queueCount, pulse = 0) {
   oledCtx.lineWidth = 8;
   oledCtx.strokeRect(12, 12, 488, 232);
 
-  oledCtx.fillStyle = statusText === "PRINTING" ? "#f472b6" : statusText === "PAUSED" ? "#f59e0b" : "#4ade80";
+  oledCtx.fillStyle = statusText === "PRINTING" ? "#f59e0b" : statusText === "PAUSED" ? "#ef4444" : "#4ade80";
   oledCtx.beginPath();
   oledCtx.arc(54, 52, 11, 0, Math.PI * 2);
   oledCtx.fill();
@@ -667,7 +640,7 @@ function drawOled(statusText, queueCount, pulse = 0) {
   oledCtx.fillStyle = "#0f172a";
   oledCtx.fillRect(44, 158, 424, 42);
   const fillW = statusText === "PRINTING" ? 120 + (Math.sin(pulse * 5) * 0.5 + 0.5) * 304 : Math.min(424, 72 + queueCount * 42);
-  oledCtx.fillStyle = statusText === "PRINTING" ? "#f472b6" : "#38bdf8";
+  oledCtx.fillStyle = statusText === "PRINTING" ? "#f59e0b" : "#38bdf8";
   oledCtx.fillRect(44, 158, fillW, 42);
 
   oledCtx.fillStyle = "#f8fafc";
@@ -727,7 +700,7 @@ function makePhotoTexture(handle) {
   ctx.fillRect(0, 0, 256, 310);
   ctx.fillStyle = "#18181b";
   ctx.fillRect(16, 16, 224, 206);
-  ctx.fillStyle = "#f472b6";
+  ctx.fillStyle = "#f59e0b";
   ctx.font = "800 32px sans-serif";
   ctx.textAlign = "center";
   ctx.fillText("LIVE", 128, 130);
@@ -849,9 +822,8 @@ clearQueueBtn.addEventListener("click", () => {
 });
 
 window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  applyResponsiveCamera();
 });
 
 updateHud();
