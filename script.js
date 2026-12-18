@@ -22,7 +22,7 @@ const clearQueueBtn = document.getElementById("clear-queue-btn");
 function createToonGradient(steps = 4) {
   const data = new Uint8Array(steps * 4);
   for (let i = 0; i < steps; i++) {
-    const v = Math.round(72 + (i / (steps - 1)) * 183);
+    const v = Math.round(78 + (i / (steps - 1)) * 177);
     data[i * 4] = v;
     data[i * 4 + 1] = v;
     data[i * 4 + 2] = v;
@@ -45,7 +45,7 @@ function makeToonMat(color, extra = {}) {
   });
 }
 
-function addOutline(mesh, scale = 1.032, color = 0x090a0d) {
+function addOutline(mesh, scale = 1.03, color = 0x090a0d) {
   const outline = new THREE.Mesh(
     mesh.geometry,
     new THREE.MeshBasicMaterial({ color, side: THREE.BackSide })
@@ -84,17 +84,152 @@ function makeExtrude(w, d, h, r, bevel, mat, outline = true) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  if (outline) addOutline(mesh, 1.026);
+  if (outline) addOutline(mesh, 1.024);
   return mesh;
+}
+
+// --- TEXTURAS PROCEDURAIS (MADEIRA + PAPEL DE PAREDE + MONITOR) ---
+function createWoodTexture() {
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 512;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#6e472b";
+  ctx.fillRect(0, 0, 1024, 512);
+
+  for (let i = 0; i < 180; i++) {
+    const y = (i / 180) * 512;
+    const tone = Math.sin(i * 0.45) * 14 + (Math.random() - 0.5) * 18;
+    ctx.strokeStyle = tone > 0 ? `rgba(175,122,78,0.22)` : `rgba(42,24,12,0.26)`;
+    ctx.lineWidth = 1.5 + Math.random() * 3.5;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    for (let x = 0; x <= 1024; x += 64) {
+      ctx.lineTo(x, y + Math.sin(x * 0.01 + i * 0.2) * 5);
+    }
+    ctx.stroke();
+  }
+
+  // Junções sutis de tábuas
+  ctx.fillStyle = "rgba(22,12,6,0.28)";
+  [128, 256, 384].forEach((y) => ctx.fillRect(0, y, 1024, 2));
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1);
+  return tex;
+}
+
+function createWallpaperTexture() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#201d2e";
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Padrão de papel de parede estilizado (linhas + losangos discretos)
+  ctx.strokeStyle = "rgba(244,114,182,0.12)";
+  ctx.lineWidth = 2;
+  for (let x = 0; x < 512; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, 512);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = "rgba(125,211,252,0.12)";
+  for (let y = -512; y < 1024; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y + 256);
+    ctx.stroke();
+  }
+
+  for (let y = 32; y < 512; y += 64) {
+    for (let x = 32; x < 512; x += 64) {
+      ctx.fillStyle = "rgba(255,255,255,0.06)";
+      ctx.beginPath();
+      ctx.moveTo(x, y - 7);
+      ctx.lineTo(x + 7, y);
+      ctx.lineTo(x, y + 7);
+      ctx.lineTo(x - 7, y);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(7, 3);
+  return tex;
+}
+
+function createMonitorTexture() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 320;
+  const ctx = c.getContext("2d");
+  const g = ctx.createLinearGradient(0, 0, 512, 320);
+  g.addColorStop(0, "#121833");
+  g.addColorStop(1, "#2a1238");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 320);
+
+  // Barra superior estilo dashboard
+  ctx.fillStyle = "rgba(255,255,255,0.08)";
+  ctx.fillRect(18, 16, 476, 36);
+  ctx.fillStyle = "#f472b6";
+  ctx.fillRect(34, 28, 12, 12);
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillRect(56, 28, 12, 12);
+
+  // Gráficos de live/fila
+  ctx.fillStyle = "rgba(56,189,248,0.22)";
+  ctx.fillRect(26, 74, 290, 175);
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(38, 215);
+  ctx.lineTo(105, 165);
+  ctx.lineTo(165, 185);
+  ctx.lineTo(235, 118);
+  ctx.lineTo(304, 140);
+  ctx.stroke();
+
+  ctx.fillStyle = "rgba(244,114,182,0.2)";
+  ctx.fillRect(334, 74, 152, 175);
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "800 28px sans-serif";
+  ctx.fillText("LIVE", 358, 122);
+  ctx.fillStyle = "#4ade80";
+  ctx.font = "700 20px monospace";
+  ctx.fillText("SYNC OK", 358, 162);
+
+  // Dock inferior
+  ctx.fillStyle = "rgba(15,23,42,0.85)";
+  ctx.fillRect(120, 272, 272, 30);
+  ctx.fillStyle = "#f472b6";
+  ctx.fillRect(142, 279, 24, 16);
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillRect(184, 279, 24, 16);
+  ctx.fillStyle = "#a855f7";
+  ctx.fillRect(226, 279, 24, 16);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 // --- CENA ---
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0d0c13);
-scene.fog = new THREE.FogExp2(0x0d0c13, 0.022);
+scene.background = new THREE.Color(0x100e18);
+scene.fog = new THREE.FogExp2(0x100e18, 0.02);
 
 const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 80);
-camera.position.set(0.45, 3.1, 9.6);
+camera.position.set(0.35, 3.45, 10.2);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -102,47 +237,47 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.1;
 container.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.target.set(0, 2.25, -1.2);
+controls.target.set(0, 2.55, -1.25);
 controls.minDistance = 4.5;
-controls.maxDistance = 16.0;
+controls.maxDistance = 16.5;
 controls.maxPolarAngle = Math.PI * 0.51;
 controls.update();
 
 // --- LUZES ---
-scene.add(new THREE.AmbientLight(0xdbeafe, 0.65));
+scene.add(new THREE.AmbientLight(0xe2e8f0, 0.72));
 
-const keyLight = new THREE.DirectionalLight(0xfff1d6, 1.75);
-keyLight.position.set(3.8, 8.2, 5.5);
+const keyLight = new THREE.DirectionalLight(0xfff2dc, 1.85);
+keyLight.position.set(4.0, 8.8, 5.8);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(1024, 1024);
 keyLight.shadow.bias = -0.0005;
 scene.add(keyLight);
 
-const wallSpotLeft = new THREE.PointLight(0xf472b6, 14, 13, 1.7);
-wallSpotLeft.position.set(-4.5, 4.7, -4.6);
+const wallSpotLeft = new THREE.PointLight(0xf472b6, 18, 15, 1.6);
+wallSpotLeft.position.set(-4.6, 5.0, -4.6);
 scene.add(wallSpotLeft);
 
-const wallSpotRight = new THREE.PointLight(0x38bdf8, 14, 13, 1.7);
-wallSpotRight.position.set(4.5, 4.7, -4.6);
+const wallSpotRight = new THREE.PointLight(0x38bdf8, 18, 15, 1.6);
+wallSpotRight.position.set(4.6, 5.0, -4.6);
 scene.add(wallSpotRight);
 
-const backRim = new THREE.PointLight(0xfde68a, 10, 11, 1.6);
-backRim.position.set(0, 2.6, -2.5);
+const backRim = new THREE.PointLight(0xfde68a, 12, 12, 1.6);
+backRim.position.set(0, 3.0, -2.5);
 scene.add(backRim);
 
-// --- CHÃO + PAREDE DE ESCRITÓRIO ---
+// --- CHÃO + PAPEL DE PAREDE ---
 const floorCanvas = document.createElement("canvas");
 floorCanvas.width = floorCanvas.height = 512;
 const fCtx = floorCanvas.getContext("2d");
-fCtx.fillStyle = "#171520";
+fCtx.fillStyle = "#191624";
 fCtx.fillRect(0, 0, 512, 512);
-fCtx.strokeStyle = "rgba(255,255,255,0.05)";
+fCtx.strokeStyle = "rgba(255,255,255,0.06)";
 fCtx.lineWidth = 2;
 for (let i = 0; i <= 512; i += 64) {
   fCtx.beginPath();
@@ -167,33 +302,34 @@ floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
 
+const wallpaperTex = createWallpaperTexture();
 const wall = new THREE.Mesh(
-  new THREE.PlaneGeometry(30, 13),
-  new THREE.MeshStandardMaterial({ color: 0x1d1a29, roughness: 0.9 })
+  new THREE.PlaneGeometry(32, 14),
+  new THREE.MeshStandardMaterial({ map: wallpaperTex, roughness: 0.88 })
 );
-wall.position.set(0, 5.2, -6.65);
+wall.position.set(0, 5.6, -6.75);
 wall.receiveShadow = true;
 scene.add(wall);
 
 const baseboard = new THREE.Mesh(
-  new THREE.BoxGeometry(30, 0.32, 0.16),
-  makeToonMat(0x13111a)
+  new THREE.BoxGeometry(32, 0.36, 0.18),
+  makeToonMat(0x14121d)
 );
-baseboard.position.set(0, 0.16, -6.55);
+baseboard.position.set(0, 0.18, -6.62);
 scene.add(baseboard);
 
 // Faixas laterais divididas para não cortarem os postes do varal
 const wallStripMat = new THREE.MeshBasicMaterial({ color: 0xf472b6 });
-[-5.4, 5.4].forEach((x) => {
-  const strip = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.08), wallStripMat);
-  strip.position.set(x, 5.85, -6.5);
+[-5.6, 5.6].forEach((x) => {
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.08, 0.08), wallStripMat);
+  strip.position.set(x, 6.25, -6.58);
   scene.add(strip);
 });
 
-// Quadro de parede à esquerda
+// Quadro à esquerda
 const frameMat = makeToonMat(0x2d3548);
 const artFrame = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.2, 0.09), frameMat);
-artFrame.position.set(-5.35, 4.35, -6.48);
+artFrame.position.set(-5.55, 4.75, -6.55);
 addOutline(artFrame, 1.03);
 scene.add(artFrame);
 
@@ -201,12 +337,15 @@ const artCanvas = new THREE.Mesh(
   new THREE.PlaneGeometry(1.52, 0.98),
   new THREE.MeshBasicMaterial({ color: 0x2563eb })
 );
-artCanvas.position.set(-5.35, 4.35, -6.42);
+artCanvas.position.set(-5.55, 4.75, -6.49);
 scene.add(artCanvas);
 
-// Prateleira alta com livros/caixas à direita
-const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.52), makeToonMat(0x5c3d28));
-shelf.position.set(5.2, 4.25, -6.32);
+// Prateleira alta com livros à direita
+const woodTex = createWoodTexture();
+const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.68, metalness: 0.05 });
+
+const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 0.54), woodMat);
+shelf.position.set(5.45, 4.65, -6.42);
 addOutline(shelf, 1.03);
 scene.add(shelf);
 
@@ -217,16 +356,15 @@ scene.add(shelf);
   [0.65, 0.26, 0.45, 0x334155]
 ].forEach(([dx, h, w, hex]) => {
   const book = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.34), makeToonMat(hex));
-  book.position.set(5.2 + dx, 4.31 + h / 2, -6.32);
+  book.position.set(5.45 + dx, 4.72 + h / 2, -6.42);
   addOutline(book, 1.04);
   scene.add(book);
 });
 
-// --- MESA DE ESCRITÓRIO (ALTURA REAL) ---
+// --- MESA DE ESCRITÓRIO (ALTURA REAL + MADEIRA + PERNAS FINAS) ---
 const deskGroup = new THREE.Group();
 scene.add(deskGroup);
 
-const woodMat = makeToonMat(0x63422b);
 const deskEdgeMat = makeToonMat(0x232634);
 const darkMat = makeToonMat(0x1f2433);
 const shellMat = makeToonMat(0xe8e4dc);
@@ -234,33 +372,36 @@ const accentMat = makeToonMat(0xf472b6);
 const metalMat = makeToonMat(0x94a3b8);
 const brassMat = makeToonMat(0xf59e0b);
 
-const DESK_TOP_Y = 1.32;
+const DESK_TOP_Y = 1.62;
 
-const deskTop = makeExtrude(9.6, 3.6, 0.22, 0.12, 0.025, woodMat);
-deskTop.position.set(0, DESK_TOP_Y - 0.18, -0.85);
+const deskTop = makeExtrude(9.8, 3.3, 0.18, 0.1, 0.02, woodMat);
+deskTop.position.set(0, DESK_TOP_Y - 0.16, -0.95);
 deskGroup.add(deskTop);
 
-const deskTrim = new THREE.Mesh(new THREE.BoxGeometry(9.55, 0.06, 0.06), deskEdgeMat);
-deskTrim.position.set(0, DESK_TOP_Y - 0.08, 0.96);
-deskGroup.add(deskTrim);
-
-// Pernas até o chão + travessa
-[-4.35, 4.35].forEach((x) => {
-  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, DESK_TOP_Y - 0.16, 3.15), deskEdgeMat);
-  leg.position.set(x, (DESK_TOP_Y - 0.16) / 2, -0.85);
+// 4 pernas finas de escritório até o chão
+const legGeo = new THREE.BoxGeometry(0.14, DESK_TOP_Y - 0.16, 0.14);
+[
+  [-4.55, 0.35],
+  [4.55, 0.35],
+  [-4.55, -2.25],
+  [4.55, -2.25]
+].forEach(([x, z]) => {
+  const leg = new THREE.Mesh(legGeo, deskEdgeMat);
+  leg.position.set(x, (DESK_TOP_Y - 0.16) / 2, z);
   leg.castShadow = true;
   leg.receiveShadow = true;
-  addOutline(leg, 1.03);
+  addOutline(leg, 1.04);
   deskGroup.add(leg);
 });
 
-const stretcher = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.1, 0.12), deskEdgeMat);
-stretcher.position.set(0, 0.34, -1.9);
-deskGroup.add(stretcher);
+// Barra de reforço traseira
+const backBar = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.09, 0.09), deskEdgeMat);
+backBar.position.set(0, DESK_TOP_Y - 0.28, -2.25);
+deskGroup.add(backBar);
 
-// Gaveteiro sob a mesa à direita
-const cabinet = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.08, 1.65), makeToonMat(0x262b3b));
-cabinet.position.set(3.25, 0.56, -0.85);
+// Gaveteiro compacto sob a mesa à direita
+const cabinet = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.16, 1.55), makeToonMat(0x262b3b));
+cabinet.position.set(3.45, 0.58, -0.95);
 cabinet.castShadow = true;
 cabinet.receiveShadow = true;
 addOutline(cabinet, 1.03);
@@ -268,34 +409,77 @@ deskGroup.add(cabinet);
 
 // Tapete de mesa
 const deskMat = new THREE.Mesh(
-  new THREE.BoxGeometry(4.5, 0.025, 2.45),
+  new THREE.BoxGeometry(5.6, 0.025, 2.25),
   makeToonMat(0x141824)
 );
-deskMat.position.set(0, DESK_TOP_Y + 0.012, -0.55);
+deskMat.position.set(-0.2, DESK_TOP_Y + 0.012, -0.68);
 deskMat.receiveShadow = true;
 deskGroup.add(deskMat);
 
+// --- SETUP DE PC LEGALZINHO (MONITOR + GABINETE + TECLADO + MOUSE) ---
+const pcGroup = new THREE.Group();
+pcGroup.position.set(2.95, DESK_TOP_Y + 0.025, -1.25);
+pcGroup.rotation.y = -0.32;
+deskGroup.add(pcGroup);
+
+// Monitor
+const standFoot = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 0.42), darkMat);
+standFoot.position.set(0, 0.02, 0.12);
+pcGroup.add(standFoot);
+
+const standNeck = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.62, 0.09), darkMat);
+standNeck.position.set(0, 0.33, -0.02);
+pcGroup.add(standNeck);
+
+const monitorBody = new THREE.Mesh(new THREE.BoxGeometry(1.88, 1.12, 0.09), darkMat);
+monitorBody.position.set(0, 1.04, 0.04);
+monitorBody.castShadow = true;
+addOutline(monitorBody, 1.03);
+pcGroup.add(monitorBody);
+
+const monitorScreen = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.74, 0.98),
+  new THREE.MeshBasicMaterial({ map: createMonitorTexture() })
+);
+monitorScreen.position.set(0, 1.04, 0.092);
+pcGroup.add(monitorScreen);
+
+// Gabinete gamer ao lado do monitor
+const tower = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.24, 1.12), makeToonMat(0x1a1f2e));
+tower.position.set(1.38, 0.62, -0.06);
+tower.castShadow = true;
+addOutline(tower, 1.03);
+pcGroup.add(tower);
+
+const towerLed = new THREE.Mesh(
+  new THREE.BoxGeometry(0.05, 1.04, 0.05),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+);
+towerLed.position.set(1.1, 0.64, 0.51);
+pcGroup.add(towerLed);
+
+const towerFanLed = new THREE.Mesh(
+  new THREE.BoxGeometry(0.04, 0.04, 0.72),
+  new THREE.MeshBasicMaterial({ color: 0xf472b6 })
+);
+towerFanLed.position.set(1.1, 0.18, -0.06);
+pcGroup.add(towerFanLed);
+
+// Teclado + mouse na frente do monitor
+const keyboard = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.05, 0.36), darkMat);
+keyboard.position.set(-0.05, 0.035, 0.78);
+addOutline(keyboard, 1.04);
+pcGroup.add(keyboard);
+
+const mouse = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.28), darkMat);
+mouse.position.set(0.76, 0.04, 0.8);
+addOutline(mouse, 1.05);
+pcGroup.add(mouse);
+
 // --- PROPS DE ESCRITÓRIO ---
-const crate = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.78, 0.98), makeToonMat(0x2b3042));
-crate.position.set(3.25, DESK_TOP_Y + 0.39, -1.25);
-crate.rotation.y = -0.24;
-crate.castShadow = true;
-crate.receiveShadow = true;
-addOutline(crate, 1.03);
-deskGroup.add(crate);
-
-const lid = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.12, 1.04), metalMat);
-lid.position.set(0, 0.43, 0);
-addOutline(lid, 1.03);
-crate.add(lid);
-
-const tape = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 1.07), accentMat);
-tape.position.set(0, 0.43, 0);
-crate.add(tape);
-
 // Caneca
 const mugGroup = new THREE.Group();
-mugGroup.position.set(-2.55, DESK_TOP_Y, -0.25);
+mugGroup.position.set(-2.55, DESK_TOP_Y + 0.025, -0.35);
 deskGroup.add(mugGroup);
 
 const mugBody = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.42, 16), makeToonMat(0xf8fafc));
@@ -315,7 +499,7 @@ mugGroup.add(handle);
 
 // Porta-canetas + canetas
 const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.46, 14), darkMat);
-holder.position.set(-3.15, DESK_TOP_Y + 0.23, -0.95);
+holder.position.set(-3.18, DESK_TOP_Y + 0.255, -1.05);
 holder.castShadow = true;
 addOutline(holder, 1.05);
 deskGroup.add(holder);
@@ -326,21 +510,21 @@ deskGroup.add(holder);
   [0.0, 0.07, 0.38, 0xf59e0b]
 ].forEach(([dx, dz, tilt, hex]) => {
   const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.65, 8), new THREE.MeshBasicMaterial({ color: hex }));
-  pen.position.set(-3.15 + dx, DESK_TOP_Y + 0.45, -0.95 + dz);
+  pen.position.set(-3.18 + dx, DESK_TOP_Y + 0.47, -1.05 + dz);
   pen.rotation.z = tilt;
   deskGroup.add(pen);
 });
 
 // Caderno + pilha de folhas
 const notebook = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 1.18), makeToonMat(0x2563eb));
-notebook.position.set(2.1, DESK_TOP_Y + 0.035, 0.18);
+notebook.position.set(1.55, DESK_TOP_Y + 0.06, 0.26);
 notebook.rotation.y = 0.22;
 notebook.castShadow = true;
 addOutline(notebook, 1.03);
 deskGroup.add(notebook);
 
 const paperStack = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.12, 1.06), makeToonMat(0xf1f5f9));
-paperStack.position.set(-1.95, DESK_TOP_Y + 0.06, -1.35);
+paperStack.position.set(-2.05, DESK_TOP_Y + 0.085, -1.42);
 paperStack.rotation.y = -0.18;
 paperStack.castShadow = true;
 addOutline(paperStack, 1.02);
@@ -348,7 +532,7 @@ deskGroup.add(paperStack);
 
 // Luminária
 const lampGroup = new THREE.Group();
-lampGroup.position.set(-3.55, DESK_TOP_Y, -1.85);
+lampGroup.position.set(-3.65, DESK_TOP_Y + 0.025, -1.9);
 deskGroup.add(lampGroup);
 
 const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.09, 16), darkMat);
@@ -369,37 +553,37 @@ lampGroup.add(lampHead);
 
 // --- VARAL ---
 const lineGroup = new THREE.Group();
-lineGroup.position.set(0, 4.45, -2.15);
+lineGroup.position.set(-0.25, 4.78, -2.25);
 scene.add(lineGroup);
 
 const poleMat = makeToonMat(0x2d3548);
 
-[-2.35, 2.35].forEach((x) => {
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 4.3, 14), poleMat);
-  pole.position.set(x, -1.0, 0);
+[-2.25, 2.25].forEach((x) => {
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 4.15, 14), poleMat);
+  pole.position.set(x, -0.92, 0);
   pole.castShadow = true;
   addOutline(pole, 1.08);
   lineGroup.add(pole);
 
   const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), brassMat);
-  cap.position.set(x, 1.16, 0);
+  cap.position.set(x, 1.15, 0);
   lineGroup.add(cap);
 
   const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.14, 14), brassMat);
-  foot.position.set(x, -3.12, 0);
+  foot.position.set(x, -2.98, 0);
   lineGroup.add(foot);
 });
 
 const wireMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
 const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
 
-[0.62, -0.82].forEach((yBase, rowIdx) => {
+[0.58, -0.82].forEach((yBase, rowIdx) => {
   const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-2.35, yBase, 0),
-    new THREE.Vector3(-1.15, yBase - 0.18, 0.06),
+    new THREE.Vector3(-2.25, yBase, 0),
+    new THREE.Vector3(-1.1, yBase - 0.18, 0.06),
     new THREE.Vector3(0, yBase - 0.24, 0.08),
-    new THREE.Vector3(1.15, yBase - 0.18, 0.06),
-    new THREE.Vector3(2.35, yBase, 0)
+    new THREE.Vector3(1.1, yBase - 0.18, 0.06),
+    new THREE.Vector3(2.25, yBase, 0)
   ]);
   lineGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.018, 8, false), wireMat));
   for (let i = 1; i <= 6; i++) {
@@ -412,7 +596,7 @@ const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
 
 // --- IMPRESSORA ESTILIZADA + OLED LIMPO ---
 const printerGroup = new THREE.Group();
-printerGroup.position.set(0, DESK_TOP_Y + 0.025, -0.55);
+printerGroup.position.set(-0.45, DESK_TOP_Y + 0.025, -0.65);
 scene.add(printerGroup);
 
 const base = makeExtrude(2.96, 2.16, 0.2, 0.16, 0.03, darkMat);
@@ -467,28 +651,28 @@ function drawOled(statusText, queueCount, pulse = 0) {
 
   oledCtx.fillStyle = statusText === "PRINTING" ? "#f472b6" : statusText === "PAUSED" ? "#f59e0b" : "#4ade80";
   oledCtx.beginPath();
-  oledCtx.arc(54, 54, 12, 0, Math.PI * 2);
+  oledCtx.arc(54, 52, 11, 0, Math.PI * 2);
   oledCtx.fill();
 
   oledCtx.fillStyle = "#94a3b8";
-  oledCtx.font = "700 24px monospace";
+  oledCtx.font = "700 22px monospace";
   oledCtx.textAlign = "left";
-  oledCtx.fillText("LIVE-PRINTER v2", 82, 62);
+  oledCtx.fillText("LIVE-PRINTER v2", 80, 60);
 
   oledCtx.fillStyle = "#e0f2fe";
-  oledCtx.font = "800 54px sans-serif";
+  oledCtx.font = "800 50px sans-serif";
   oledCtx.textAlign = "center";
-  oledCtx.fillText(statusText, 256, 134);
+  oledCtx.fillText(statusText, 256, 126);
 
   oledCtx.fillStyle = "#0f172a";
-  oledCtx.fillRect(44, 168, 424, 34);
-  const fillW = statusText === "PRINTING" ? 120 + (Math.sin(pulse * 5) * 0.5 + 0.5) * 304 : Math.min(424, 68 + queueCount * 42);
+  oledCtx.fillRect(44, 158, 424, 42);
+  const fillW = statusText === "PRINTING" ? 120 + (Math.sin(pulse * 5) * 0.5 + 0.5) * 304 : Math.min(424, 72 + queueCount * 42);
   oledCtx.fillStyle = statusText === "PRINTING" ? "#f472b6" : "#38bdf8";
-  oledCtx.fillRect(44, 168, fillW, 34);
+  oledCtx.fillRect(44, 158, fillW, 42);
 
   oledCtx.fillStyle = "#f8fafc";
   oledCtx.font = "700 21px monospace";
-  oledCtx.fillText(`FILA ${queueCount}`, 256, 192);
+  oledCtx.fillText(`FILA ${queueCount}`, 256, 186);
 
   oledTex.needsUpdate = true;
 }
@@ -570,7 +754,7 @@ function spawnPhotoOnLine(handle) {
   const slotIndex = hungPhotos.length % 10;
   const row = slotIndex < 5 ? 0 : 1;
   const col = slotIndex % 5;
-  card.position.set(-1.7 + col * 0.85, row === 0 ? 4.82 : 3.38, -2.08);
+  card.position.set(-1.95 + col * 0.85, row === 0 ? 5.15 : 3.72, -2.18);
   scene.add(card);
 
   const old = hungPhotos.find((p) => p.slotIndex === slotIndex);
@@ -597,7 +781,7 @@ function processQueue() {
     new THREE.BoxGeometry(0.66, 0.8, 0.025),
     new THREE.MeshBasicMaterial({ map: makePhotoTexture(handle) })
   );
-  sheet.position.set(0.18, DESK_TOP_Y + 1.15, -0.35);
+  sheet.position.set(-0.27, DESK_TOP_Y + 1.15, -0.45);
   scene.add(sheet);
 
   const start = performance.now();
@@ -605,7 +789,7 @@ function processQueue() {
   function step(now) {
     const t = Math.min((now - start) / duration, 1);
     sheet.position.y = DESK_TOP_Y + 1.15 + t * 0.72;
-    sheet.position.z = -0.35 + t * 0.62;
+    sheet.position.z = -0.45 + t * 0.62;
     if (t < 1) {
       requestAnimationFrame(step);
     } else {
