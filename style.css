@@ -1,3 +1,50 @@
+:root {
+    --bg-studio: #0d0b08;
+    --bg-vignette: radial-gradient(circle at 50% 42%, rgba(255, 214, 130, 0.06) 0%, rgba(13, 11, 8, 0.25) 55%, rgba(4, 3, 2, 0.86) 100%);
+    --hud-bg: linear-gradient(165deg, rgba(30, 26, 20, 0.84) 0%, rgba(14, 12, 9, 0.94) 100%);
+    --drawer-bg: linear-gradient(170deg, rgba(28, 24, 18, 0.95) 0%, rgba(11, 10, 8, 0.98) 100%);
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --accent: #fbbf24;
+    --accent-soft: rgba(255, 200, 80, 0.36);
+    --accent-glow: rgba(251, 191, 36, 0.24);
+    --rim-light: rgba(255, 246, 224, 0.22);
+    --depth-shadow: 0 14px 32px rgba(0, 0, 0, 0.65), 0 2px 6px rgba(0, 0, 0, 0.45);
+    --border-subtle: rgba(255, 255, 255, 0.14);
+    --danger: #fca5a5;
+    --danger-border: rgba(248, 113, 113, 0.42);
+    --ease-tactile: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Perfis de ambiente (mesma base de realismo, mudando temperatura/espectro) */
+body[data-profile="thermal"] {
+    --bg-vignette: radial-gradient(circle at 50% 42%, rgba(74, 222, 128, 0.07) 0%, rgba(9, 14, 11, 0.28) 55%, rgba(3, 6, 4, 0.88) 100%);
+    --accent: #4ade80;
+    --accent-soft: rgba(74, 222, 128, 0.38);
+    --accent-glow: rgba(74, 222, 128, 0.24);
+}
+
+body[data-profile="photo"] {
+    --bg-vignette: radial-gradient(circle at 50% 42%, rgba(244, 114, 182, 0.07) 0%, rgba(16, 10, 15, 0.28) 55%, rgba(6, 3, 6, 0.88) 100%);
+    --accent: #f472b6;
+    --accent-soft: rgba(244, 114, 182, 0.38);
+    --accent-glow: rgba(244, 114, 182, 0.26);
+}
+
+body[data-profile="fdm"] {
+    --bg-vignette: radial-gradient(circle at 50% 42%, rgba(245, 158, 11, 0.08) 0%, rgba(18, 12, 6, 0.28) 55%, rgba(6, 4, 2, 0.88) 100%);
+    --accent: #f59e0b;
+    --accent-soft: rgba(245, 158, 11, 0.44);
+    --accent-glow: rgba(245, 158, 11, 0.28);
+}
+
+body[data-profile="a4"] {
+    --bg-vignette: radial-gradient(circle at 50% 42%, rgba(56, 189, 248, 0.07) 0%, rgba(9, 13, 19, 0.28) 55%, rgba(3, 5, 9, 0.88) 100%);
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.38);
+    --accent-glow: rgba(56, 189, 248, 0.24);
+}
+
 * {
     box-sizing: border-box;
     margin: 0;
@@ -12,9 +59,28 @@ body {
     width: 100%;
     height: 100dvh;
     overflow: hidden;
-    background: #0d0b08;
-    color: #f8fafc;
+    background: var(--bg-studio);
+    color: var(--text-main);
     position: relative;
+}
+
+/* Vinheta de lente + micro-scanline de estúdio sem bloquear o OrbitControls */
+body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background:
+        var(--bg-vignette),
+        repeating-linear-gradient(
+            to bottom,
+            rgba(255, 255, 255, 0) 0px,
+            rgba(255, 255, 255, 0) 2px,
+            rgba(0, 0, 0, 0.09) 3px,
+            rgba(0, 0, 0, 0.09) 4px
+        );
+    mix-blend-mode: normal;
 }
 
 #canvas-container {
@@ -33,19 +99,20 @@ body {
 }
 
 .hud-auto-hide {
-    transition: opacity 0.18s ease;
+    transition: opacity 0.2s var(--ease-tactile), transform 0.22s var(--ease-tactile);
 }
 
 body.hud-hidden .hud-auto-hide {
     opacity: 0;
     pointer-events: none;
+    transform: translateY(-6px) scale(0.985);
 }
 
 .hud-top {
     position: fixed;
-    top: 14px;
-    left: 14px;
-    right: 14px;
+    top: max(14px, env(safe-area-inset-top));
+    left: max(14px, env(safe-area-inset-left));
+    right: max(14px, env(safe-area-inset-right));
     z-index: 20;
     display: flex;
     align-items: center;
@@ -62,64 +129,106 @@ body.hud-hidden .hud-auto-hide {
     pointer-events: auto;
 }
 
+/* Cápsula com bisel superior (rim light) e profundidade */
 .counter-badge {
     height: 34px;
-    padding: 0 13px;
+    padding: 0 14px;
     border-radius: 999px;
-    background: rgba(18, 16, 12, 0.88);
-    border: 1px solid rgba(255, 200, 80, 0.35);
-    color: #fbbf24;
+    background: var(--hud-bg);
+    border: 1px solid var(--accent-soft);
+    color: var(--accent);
     font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.07em;
     display: inline-flex;
     align-items: center;
-    backdrop-filter: blur(10px);
+    gap: 6px;
+    backdrop-filter: blur(12px) saturate(135%);
+    box-shadow:
+        inset 0 1px 0 var(--rim-light),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.65),
+        var(--depth-shadow);
 }
 
+/* Botões táteis com efeito de chave física */
 .btn-icon {
     width: 34px;
     height: 34px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(18, 16, 12, 0.9);
-    color: #f8fafc;
+    border: 1px solid var(--border-subtle);
+    background: linear-gradient(180deg, rgba(34, 30, 24, 0.94) 0%, rgba(15, 13, 10, 0.96) 100%);
+    color: var(--text-main);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    backdrop-filter: blur(10px);
-    transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+    backdrop-filter: blur(12px);
+    box-shadow:
+        inset 0 1px 0 var(--rim-light),
+        0 6px 14px rgba(0, 0, 0, 0.55);
+    transition:
+        border-color 0.16s var(--ease-tactile),
+        background 0.16s var(--ease-tactile),
+        transform 0.14s var(--ease-tactile),
+        box-shadow 0.18s var(--ease-tactile);
 }
 
 .btn-icon:hover {
-    border-color: rgba(255, 200, 80, 0.45);
-    background: rgba(30, 26, 19, 0.92);
+    transform: translateY(-1px);
+    border-color: var(--accent-soft);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.3),
+        0 10px 20px rgba(0, 0, 0, 0.65),
+        0 0 16px var(--accent-glow);
 }
 
 .btn-icon:active {
-    transform: scale(0.94);
+    transform: translateY(1px) scale(0.94);
+    box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, 0.75),
+        0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+.btn-icon:focus-visible,
+.primary-btn:focus-visible,
+.secondary-btn:focus-visible,
+.drawer-ghost-btn:focus-visible,
+.drawer-close-btn:focus-visible,
+.restore-pill:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
 
 .btn-icon.is-open,
 .btn-icon.is-paused {
-    border-color: #fbbf24;
-    color: #fbbf24;
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow:
+        inset 0 1px 0 var(--accent-soft),
+        0 0 18px var(--accent-glow);
 }
 
+/* Gaveta de controle estilo console de bancada */
 .live-drawer {
     position: fixed;
-    top: 58px;
-    left: 14px;
-    width: min(310px, calc(100vw - 28px));
+    top: calc(max(14px, env(safe-area-inset-top)) + 44px);
+    left: max(14px, env(safe-area-inset-left));
+    width: min(316px, calc(100vw - 28px));
+    max-height: calc(100dvh - 118px);
+    overflow-y: auto;
     z-index: 30;
-    padding: 12px;
-    border-radius: 14px;
-    background: rgba(16, 14, 11, 0.95);
-    border: 1px solid rgba(255, 200, 80, 0.32);
-    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.75);
-    backdrop-filter: blur(12px);
+    padding: 13px;
+    border-radius: 15px;
+    background: var(--drawer-bg);
+    border: 1px solid var(--accent-soft);
+    box-shadow:
+        inset 0 1px 0 var(--rim-light),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.8),
+        0 24px 52px rgba(0, 0, 0, 0.84),
+        0 0 28px var(--accent-glow);
+    backdrop-filter: blur(16px) saturate(140%);
     display: block;
+    transform-origin: top left;
 }
 
 .live-drawer.is-closed,
@@ -133,13 +242,16 @@ body.hud-hidden .hud-auto-hide {
     justify-content: space-between;
     gap: 8px;
     margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .drawer-title {
     font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    color: #fbbf24;
+    letter-spacing: 0.09em;
+    color: var(--accent);
+    text-shadow: 0 0 12px var(--accent-glow);
 }
 
 .drawer-head-actions {
@@ -152,7 +264,7 @@ body.hud-hidden .hud-auto-hide {
 .drawer-close-btn {
     height: 24px;
     border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid var(--border-subtle);
     background: rgba(255, 255, 255, 0.06);
     color: #e2e8f0;
     font-size: 10px;
@@ -161,6 +273,8 @@ body.hud-hidden .hud-auto-hide {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    transition: background-color 0.14s var(--ease-tactile), border-color 0.14s var(--ease-tactile);
 }
 
 .drawer-ghost-btn {
@@ -169,6 +283,12 @@ body.hud-hidden .hud-auto-hide {
 
 .drawer-close-btn {
     width: 24px;
+}
+
+.drawer-ghost-btn:hover,
+.drawer-close-btn:hover {
+    background: rgba(255, 255, 255, 0.13);
+    border-color: var(--accent-soft);
 }
 
 .field-label {
@@ -188,42 +308,67 @@ body.hud-hidden .hud-auto-hide {
     flex: 1;
     min-width: 0;
     height: 36px;
-    padding: 0 10px;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    background: rgba(8, 8, 7, 0.92);
-    color: #f8fafc;
+    padding: 0 11px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: linear-gradient(180deg, rgba(5, 5, 4, 0.96) 0%, rgba(15, 13, 10, 0.92) 100%);
+    color: var(--text-main);
     font-size: 12px;
     user-select: text;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.72);
+    transition: border-color 0.15s var(--ease-tactile), box-shadow 0.15s var(--ease-tactile);
 }
 
 .handle-input:focus {
     outline: none;
-    border-color: #fbbf24;
+    border-color: var(--accent);
+    box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, 0.75),
+        0 0 0 2px var(--accent-glow);
 }
 
 .primary-btn {
     height: 36px;
-    padding: 0 12px;
-    border-radius: 8px;
-    border: none;
-    background: #fbbf24;
+    padding: 0 13px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, #ffffff 8%) 0%, var(--accent) 100%);
     color: #141109;
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 800;
+    letter-spacing: 0.03em;
     cursor: pointer;
     white-space: nowrap;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.45),
+        0 6px 16px rgba(0, 0, 0, 0.5),
+        0 0 14px var(--accent-glow);
+    transition: transform 0.13s var(--ease-tactile), filter 0.15s var(--ease-tactile);
+}
+
+.primary-btn:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.06);
 }
 
 .primary-btn:active {
-    transform: scale(0.96);
+    transform: translateY(1px) scale(0.96);
 }
 
 .status-line {
     margin-top: 8px;
     font-size: 11px;
-    color: #94a3b8;
+    color: var(--text-muted);
     min-height: 15px;
+    line-height: 1.35;
+}
+
+.status-line.is-ok {
+    color: #86efac;
+}
+
+.status-line.is-warn {
+    color: #fde68a;
 }
 
 .drawer-footer-actions {
@@ -235,39 +380,48 @@ body.hud-hidden .hud-auto-hide {
 
 .secondary-btn {
     height: 32px;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(255, 255, 255, 0.07);
+    border-radius: 9px;
+    border: 1px solid var(--border-subtle);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.04) 100%);
     color: #f1f5f9;
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 10px rgba(0, 0, 0, 0.4);
+    transition: background-color 0.14s var(--ease-tactile), border-color 0.14s var(--ease-tactile), transform 0.12s var(--ease-tactile);
 }
 
 .secondary-btn:hover {
-    background: rgba(255, 255, 255, 0.11);
+    background: rgba(255, 255, 255, 0.14);
+    border-color: var(--accent-soft);
+}
+
+.secondary-btn:active {
+    transform: translateY(1px);
 }
 
 .secondary-btn.danger {
-    border-color: rgba(248, 113, 113, 0.35);
-    color: #fca5a5;
+    border-color: var(--danger-border);
+    color: var(--danger);
 }
 
 .restore-pill {
     position: fixed;
-    top: 58px;
-    left: 14px;
+    top: calc(max(14px, env(safe-area-inset-top)) + 44px);
+    left: max(14px, env(safe-area-inset-left));
     z-index: 25;
     height: 30px;
-    padding: 0 12px;
+    padding: 0 13px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 200, 80, 0.35);
-    background: rgba(16, 14, 11, 0.92);
-    color: #fbbf24;
+    border: 1px solid var(--accent-soft);
+    background: var(--hud-bg);
+    color: var(--accent);
     font-size: 11px;
     font-weight: 700;
     cursor: pointer;
     display: none;
+    backdrop-filter: blur(12px);
+    box-shadow: inset 0 1px 0 var(--rim-light), var(--depth-shadow);
 }
 
 .restore-pill.is-visible {
@@ -277,15 +431,15 @@ body.hud-hidden .hud-auto-hide {
 
 .queue-pill {
     position: fixed;
-    bottom: 14px;
+    bottom: max(14px, env(safe-area-inset-bottom));
     left: 50%;
     transform: translateX(-50%);
     z-index: 20;
     height: 30px;
-    padding: 0 14px;
+    padding: 0 15px;
     border-radius: 999px;
-    background: rgba(18, 16, 12, 0.88);
-    border: 1px solid rgba(255, 200, 80, 0.28);
+    background: var(--hud-bg);
+    border: 1px solid var(--accent-soft);
     color: #e2e8f0;
     font-size: 11px;
     font-weight: 700;
@@ -293,12 +447,26 @@ body.hud-hidden .hud-auto-hide {
     align-items: center;
     white-space: nowrap;
     pointer-events: none;
+    backdrop-filter: blur(12px);
+    box-shadow:
+        inset 0 1px 0 var(--rim-light),
+        var(--depth-shadow);
 }
 
+.queue-pill.is-busy {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow:
+        inset 0 1px 0 var(--accent-soft),
+        0 10px 26px rgba(0, 0, 0, 0.7),
+        0 0 18px var(--accent-glow);
+}
+
+/* Flash fotográfico com bloom central */
 .camera-flash {
     position: fixed;
     inset: 0;
-    background: #fffbeb;
+    background: radial-gradient(circle at 50% 45%, #ffffff 0%, #fffbeb 55%, rgba(255, 236, 179, 0.85) 100%);
     opacity: 0;
     pointer-events: none;
     z-index: 50;
@@ -306,5 +474,19 @@ body.hud-hidden .hud-auto-hide {
 }
 
 .camera-flash.active {
-    opacity: 0.82;
+    opacity: 0.88;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body::after {
+        background: var(--bg-vignette);
+    }
+
+    .hud-auto-hide,
+    .btn-icon,
+    .primary-btn,
+    .secondary-btn,
+    .camera-flash {
+        transition: none;
+    }
 }
