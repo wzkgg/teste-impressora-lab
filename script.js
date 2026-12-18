@@ -126,11 +126,9 @@ function createOfficeWallTexture() {
   c.height = 512;
   const ctx = c.getContext("2d");
 
-  // Tom de parede de escritório real (cinza-bege quente)
   ctx.fillStyle = "#3a3836";
   ctx.fillRect(0, 0, 512, 512);
 
-  // Textura sutil de pintura/gesso
   for (let i = 0; i < 6500; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
@@ -139,7 +137,6 @@ function createOfficeWallTexture() {
     ctx.fillRect(x, y, 2, 2);
   }
 
-  // Painéis verticais discretos de parede
   ctx.fillStyle = "rgba(255,255,255,0.03)";
   for (let x = 0; x < 512; x += 128) {
     ctx.fillRect(x, 0, 2, 512);
@@ -160,14 +157,12 @@ function createMonitorTexture() {
   ctx.fillStyle = "#18212f";
   ctx.fillRect(0, 0, 512, 320);
 
-  // Barra superior
   ctx.fillStyle = "rgba(255,255,255,0.1)";
   ctx.fillRect(18, 16, 476, 34);
   ctx.fillStyle = "#94a3b8";
   ctx.font = "700 18px sans-serif";
   ctx.fillText("LIVE STUDIO MONITOR", 32, 39);
 
-  // Janela de gráfico sóbria
   ctx.fillStyle = "rgba(255,255,255,0.06)";
   ctx.fillRect(26, 70, 290, 180);
   ctx.strokeStyle = "#60a5fa";
@@ -180,7 +175,6 @@ function createMonitorTexture() {
   ctx.lineTo(302, 140);
   ctx.stroke();
 
-  // Status lateral
   ctx.fillStyle = "rgba(255,255,255,0.06)";
   ctx.fillRect(334, 70, 152, 180);
   ctx.fillStyle = "#f8fafc";
@@ -190,7 +184,6 @@ function createMonitorTexture() {
   ctx.font = "700 18px monospace";
   ctx.fillText("SYNC OK", 358, 156);
 
-  // Barra inferior
   ctx.fillStyle = "#0f172a";
   ctx.fillRect(0, 276, 512, 44);
   ctx.fillStyle = "#64748b";
@@ -223,28 +216,6 @@ controls.dampingFactor = 0.06;
 controls.minDistance = 4.5;
 controls.maxDistance = 20.0;
 controls.maxPolarAngle = Math.PI * 0.51;
-
-// Adaptação automática para tela em pé (Galaxy A07 / portrait) vs deitada (PC)
-function applyResponsiveCamera() {
-  const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
-  camera.aspect = aspect;
-
-  if (aspect < 0.85) {
-    // Celular em pé (9:16 / A07)
-    camera.fov = 52;
-    camera.position.set(0.25, 3.85, 13.8);
-    controls.target.set(0, 2.75, -1.2);
-  } else {
-    // Desktop / paisagem
-    camera.fov = 40;
-    camera.position.set(0.35, 3.45, 10.2);
-    controls.target.set(0, 2.55, -1.25);
-  }
-
-  camera.updateProjectionMatrix();
-  controls.update();
-}
-applyResponsiveCamera();
 
 // --- LUZES DE ESCRITÓRIO (QUENTES E NATURAIS, SEM NEON) ---
 scene.add(new THREE.HemisphereLight(0xf5efe6, 0x2a2520, 0.85));
@@ -311,7 +282,6 @@ const baseboard = new THREE.Mesh(
 baseboard.position.set(0, 0.18, -6.62);
 scene.add(baseboard);
 
-// Quadro sóbrio de escritório à esquerda
 const frameMat = makeToonMat(0x2b2724);
 const artFrame = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.25, 0.09), frameMat);
 artFrame.position.set(-5.35, 4.75, -6.55);
@@ -325,7 +295,6 @@ const artCanvas = new THREE.Mesh(
 artCanvas.position.set(-5.35, 4.75, -6.49);
 scene.add(artCanvas);
 
-// Prateleira de madeira com livros à direita
 const woodTex = createWoodTexture();
 const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.68, metalness: 0.05 });
 
@@ -363,7 +332,6 @@ const deskTop = makeExtrude(9.8, 3.3, 0.18, 0.1, 0.02, woodMat);
 deskTop.position.set(0, DESK_TOP_Y - 0.16, -0.95);
 deskGroup.add(deskTop);
 
-// 4 pernas finas de escritório até o chão
 const legGeo = new THREE.BoxGeometry(0.14, DESK_TOP_Y - 0.16, 0.14);
 [
   [-4.55, 0.35],
@@ -383,7 +351,6 @@ const backBar = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.09, 0.09), deskEdgeM
 backBar.position.set(0, DESK_TOP_Y - 0.28, -2.25);
 deskGroup.add(backBar);
 
-// Gaveteiro sob a mesa à direita
 const cabinet = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.16, 1.55), makeToonMat(0x2c2f36));
 cabinet.position.set(3.45, 0.58, -0.95);
 cabinet.castShadow = true;
@@ -391,7 +358,6 @@ cabinet.receiveShadow = true;
 addOutline(cabinet, 1.03);
 deskGroup.add(cabinet);
 
-// Tapete de mesa
 const deskMat = new THREE.Mesh(
   new THREE.BoxGeometry(5.6, 0.025, 2.25),
   makeToonMat(0x1f2229)
@@ -427,7 +393,6 @@ const monitorScreen = new THREE.Mesh(
 monitorScreen.position.set(0, 1.04, 0.092);
 pcGroup.add(monitorScreen);
 
-// Gabinete sóbrio ao lado do monitor
 const tower = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.24, 1.12), makeToonMat(0x252830));
 tower.position.set(1.38, 0.62, -0.06);
 tower.castShadow = true;
@@ -441,7 +406,6 @@ const powerLed = new THREE.Mesh(
 powerLed.position.set(1.1, 1.02, 0.51);
 pcGroup.add(powerLed);
 
-// Teclado + mouse
 const keyboard = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.05, 0.36), darkMat);
 keyboard.position.set(-0.05, 0.035, 0.78);
 addOutline(keyboard, 1.04);
@@ -503,7 +467,6 @@ paperStack.castShadow = true;
 addOutline(paperStack, 1.02);
 deskGroup.add(paperStack);
 
-// Luminária
 const lampGroup = new THREE.Group();
 lampGroup.position.set(-3.65, DESK_TOP_Y + 0.025, -1.9);
 deskGroup.add(lampGroup);
@@ -671,6 +634,72 @@ const oledScreen = new THREE.Mesh(
 oledScreen.position.z = 0.055;
 oledGroup.add(oledScreen);
 
+// --- ENQUADRAMENTO AUTOMÁTICO PARA QUALQUER TELA ---
+const heroBounds = new THREE.Box3(
+  new THREE.Vector3(-4.9, 0.0, -3.2),
+  new THREE.Vector3(4.9, 6.2, 1.3)
+);
+const heroCenter = new THREE.Vector3();
+const heroSize = new THREE.Vector3();
+heroBounds.getCenter(heroCenter);
+heroBounds.getSize(heroSize);
+
+let userInteracted = false;
+controls.addEventListener("start", () => {
+  userInteracted = true;
+});
+
+function applyResponsiveCamera(force = false) {
+  const width = Math.max(window.innerWidth, 1);
+  const height = Math.max(window.innerHeight, 1);
+  const aspect = width / height;
+
+  camera.aspect = aspect;
+  camera.fov = aspect < 0.75 ? 54 : aspect < 1.15 ? 46 : 40;
+  camera.updateProjectionMatrix();
+
+  const maxDpr = width < 500 ? 1.5 : 2;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+  renderer.setSize(width, height);
+
+  if (userInteracted && !force) return;
+
+  const vFov = THREE.MathUtils.degToRad(camera.fov);
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+
+  const padding = aspect < 1 ? 1.24 : 1.16;
+  const distV = (heroSize.y * 0.5 * padding) / Math.tan(vFov / 2);
+  const distH = (heroSize.x * 0.5 * padding) / Math.tan(hFov / 2);
+  const distance = THREE.MathUtils.clamp(Math.max(distV, distH) + heroSize.z * 0.35, 6.5, 26.0);
+
+  const targetY = aspect < 1 ? heroCenter.y + 0.15 : heroCenter.y - 0.25;
+  controls.target.set(heroCenter.x, targetY, -1.2);
+  camera.position.set(
+    heroCenter.x + (aspect < 1 ? 0.15 : 0.35),
+    targetY + (aspect < 1 ? 1.15 : 0.85),
+    distance
+  );
+
+  controls.update();
+}
+
+applyResponsiveCamera(true);
+
+let resizeTimer = null;
+function handleViewportChange() {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => applyResponsiveCamera(false), 80);
+}
+
+window.addEventListener("resize", handleViewportChange);
+window.addEventListener("orientationchange", () => {
+  userInteracted = false;
+  setTimeout(() => applyResponsiveCamera(true), 180);
+});
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", handleViewportChange);
+}
+
 // --- FILA, IMPRESSÃO E VARAL ---
 const queue = [];
 const hungPhotos = [];
@@ -819,11 +848,6 @@ testPrintBtn.addEventListener("click", () => {
 clearQueueBtn.addEventListener("click", () => {
   queue.length = 0;
   updateHud();
-});
-
-window.addEventListener("resize", () => {
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  applyResponsiveCamera();
 });
 
 updateHud();
