@@ -514,20 +514,20 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.14;
+renderer.toneMappingExposure = 1.15;
 container.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.minDistance = 3.6;
+controls.minDistance = 3.4;
 controls.maxDistance = 22.0;
 controls.maxPolarAngle = Math.PI * 0.51;
 
 // --- LUZES ---
-scene.add(new THREE.HemisphereLight(0xdbeafe, 0x2a2528, 1.08));
+scene.add(new THREE.HemisphereLight(0xdbeafe, 0x2a2528, 1.1));
 
-const keyLight = new THREE.DirectionalLight(0xfff1dc, 1.8);
+const keyLight = new THREE.DirectionalLight(0xfff1dc, 1.82);
 keyLight.position.set(4.2, 9.0, 5.8);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(1024, 1024);
@@ -538,15 +538,15 @@ const deskLampLight = new THREE.PointLight(0xffcf86, 18, 12, 1.4);
 deskLampLight.position.set(-2.9, 3.1, -1.0);
 scene.add(deskLampLight);
 
-const rimLight = new THREE.DirectionalLight(0x7dd3fc, 1.25);
+const rimLight = new THREE.DirectionalLight(0x7dd3fc, 1.3);
 rimLight.position.set(-3.5, 6.2, -6.5);
 scene.add(rimLight);
 
-const lineGlowLight = new THREE.PointLight(0xfde68a, 9, 9.5, 1.55);
+const lineGlowLight = new THREE.PointLight(0xfde68a, 9.5, 9.5, 1.55);
 lineGlowLight.position.set(-0.25, 3.7, -1.3);
 scene.add(lineGlowLight);
 
-// --- CHÃO + PAREDE + JANELA ---
+// --- CHÃO + PAREDE + JANELA NORMAL ---
 const floorCanvas = document.createElement("canvas");
 floorCanvas.width = floorCanvas.height = 512;
 const fCtx = floorCanvas.getContext("2d");
@@ -571,7 +571,7 @@ floorTex.repeat.set(7, 7);
 
 const floor = new THREE.Mesh(
   new THREE.CircleGeometry(22, 64),
-  new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.84, metalness: 0.08 })
+  new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.82, metalness: 0.1 })
 );
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
@@ -593,27 +593,30 @@ const baseboard = new THREE.Mesh(
 baseboard.position.set(0, 0.18, -6.62);
 scene.add(baseboard);
 
-// Janela reposicionada para não invadir o topo do varal
 const windowGroup = new THREE.Group();
-windowGroup.position.set(-0.25, 7.65, -6.62);
+windowGroup.position.set(-0.25, 6.2, -6.62);
 scene.add(windowGroup);
 
-const winFrame = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.3, 0.14), makeToonMat(0x1f222b));
+const winFrame = new THREE.Mesh(new THREE.BoxGeometry(4.85, 2.55, 0.14), makeToonMat(0x1f222b));
 windowGroup.add(winFrame);
 
+const winSill = new THREE.Mesh(new THREE.BoxGeometry(5.15, 0.14, 0.34), makeToonMat(0x2b303a));
+winSill.position.set(0, -1.32, 0.1);
+windowGroup.add(winSill);
+
 const winCity = new THREE.Mesh(
-  new THREE.PlaneGeometry(4.94, 2.04),
+  new THREE.PlaneGeometry(4.58, 2.28),
   new THREE.MeshBasicMaterial({ map: createWindowCityTexture() })
 );
 winCity.position.z = 0.08;
 windowGroup.add(winCity);
 
 const rainGeo = new THREE.BufferGeometry();
-const rainCount = 90;
+const rainCount = 85;
 const rainPositions = new Float32Array(rainCount * 3);
 for (let i = 0; i < rainCount; i++) {
-  rainPositions[i * 3] = (Math.random() - 0.5) * 4.7;
-  rainPositions[i * 3 + 1] = (Math.random() - 0.5) * 1.9;
+  rainPositions[i * 3] = (Math.random() - 0.5) * 4.4;
+  rainPositions[i * 3 + 1] = (Math.random() - 0.5) * 2.05;
   rainPositions[i * 3 + 2] = 0.11;
 }
 rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3));
@@ -623,7 +626,7 @@ const rainLines = new THREE.Points(
 );
 windowGroup.add(rainLines);
 
-const winBarV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.06, 0.05), makeToonMat(0x1f222b));
+const winBarV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.3, 0.05), makeToonMat(0x1f222b));
 winBarV.position.z = 0.12;
 windowGroup.add(winBarV);
 
@@ -660,7 +663,6 @@ scene.add(shelf);
   scene.add(book);
 });
 
-// Régua de energia + cabo rente ao chão/parede (sem cruzar a mesa)
 const powerStrip = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.1, 0.18), makeToonMat(0x1e2028));
 powerStrip.position.set(3.45, 0.05, -2.05);
 scene.add(powerStrip);
@@ -693,6 +695,13 @@ const DESK_TOP_Y = 1.62;
 const deskTop = makeExtrude(9.8, 3.3, 0.18, 0.1, 0.02, woodMat);
 deskTop.position.set(0, DESK_TOP_Y - 0.16, -0.95);
 deskGroup.add(deskTop);
+
+const deskLed = new THREE.Mesh(
+  new THREE.BoxGeometry(8.8, 0.04, 0.04),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+);
+deskLed.position.set(0, DESK_TOP_Y - 0.06, -2.52);
+deskGroup.add(deskLed);
 
 const legGeo = new THREE.BoxGeometry(0.14, DESK_TOP_Y - 0.16, 0.14);
 [
@@ -727,6 +736,24 @@ const deskMat = new THREE.Mesh(
 deskMat.position.set(-0.1, DESK_TOP_Y + 0.014, -0.68);
 deskMat.receiveShadow = true;
 deskGroup.add(deskMat);
+
+const plantGroup = new THREE.Group();
+plantGroup.position.set(-4.35, DESK_TOP_Y + 0.01, -0.55);
+deskGroup.add(plantGroup);
+const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.42, 20), makeToonMat(0x9a5b3c));
+pot.position.y = 0.21;
+addOutline(pot, 1.03);
+plantGroup.add(pot);
+[
+  [0, 0.58, 0, 0.24],
+  [-0.14, 0.5, 0.08, 0.18],
+  [0.14, 0.52, -0.06, 0.19]
+].forEach(([lx, ly, lz, r]) => {
+  const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), makeToonMat(0x2f6f4e));
+  leaf.position.set(lx, ly, lz);
+  addOutline(leaf, 1.04);
+  plantGroup.add(leaf);
+});
 
 // --- SETUP DE PC ---
 const pcGroup = new THREE.Group();
@@ -1044,11 +1071,12 @@ oledTex.colorSpace = THREE.SRGBColorSpace;
 
 let lastOledKey = "";
 let oledFlashUntil = 0;
+let lastPrintedHandle = "";
 
 function drawOled(statusText, queueCount, pulse = 0) {
   const pulseBucket = statusText === "PRINTING" ? Math.floor(pulse * 3) : 0;
   const isFlashing = performance.now() < oledFlashUntil ? 1 : 0;
-  const key = `${statusText}|${queueCount}|${pulseBucket}|${isFlashing}`;
+  const key = `${statusText}|${queueCount}|${pulseBucket}|${isFlashing}|${lastPrintedHandle}`;
   if (key === lastOledKey) return;
   lastOledKey = key;
 
@@ -1067,24 +1095,30 @@ function drawOled(statusText, queueCount, pulse = 0) {
   oledCtx.fillStyle = "#94a3b8";
   oledCtx.font = "700 22px monospace";
   oledCtx.textAlign = "left";
-  oledCtx.fillText("LIVE-PRINTER v3.1", 80, 60);
+  oledCtx.fillText("LIVE-PRINTER v4.1", 80, 60);
 
   oledCtx.fillStyle = "#e0f2fe";
-  oledCtx.font = "800 50px sans-serif";
+  oledCtx.font = "800 46px sans-serif";
   oledCtx.textAlign = "center";
-  oledCtx.fillText(statusText, 256, 126);
+  oledCtx.fillText(statusText, 256, 118);
+
+  if (lastPrintedHandle) {
+    oledCtx.fillStyle = "#fde68a";
+    oledCtx.font = "700 22px sans-serif";
+    oledCtx.fillText(lastPrintedHandle, 256, 149);
+  }
 
   oledCtx.fillStyle = "#0f172a";
-  oledCtx.fillRect(44, 158, 424, 42);
+  oledCtx.fillRect(44, 166, 424, 38);
   const fillW = statusText === "PRINTING"
     ? 120 + (Math.sin(pulseBucket * 1.1) * 0.5 + 0.5) * 304
     : Math.min(424, 72 + queueCount * 42);
   oledCtx.fillStyle = statusText === "PRINTING" ? "#f59e0b" : "#38bdf8";
-  oledCtx.fillRect(44, 158, fillW, 42);
+  oledCtx.fillRect(44, 166, fillW, 38);
 
   oledCtx.fillStyle = "#f8fafc";
-  oledCtx.font = "700 21px monospace";
-  oledCtx.fillText(`FILA ${queueCount}`, 256, 186);
+  oledCtx.font = "700 20px monospace";
+  oledCtx.fillText(`FILA ${queueCount}`, 256, 192);
 
   oledTex.needsUpdate = true;
 }
@@ -1253,6 +1287,7 @@ let nextSlotIndex = 0;
 let isPaused = false;
 let isPrinting = false;
 let totalPrinted = 0;
+let latestBadgeMesh = null;
 
 function enqueuePhoto(item) {
   const cleanHandle = (item.handle || "@viewer").toLowerCase();
@@ -1391,6 +1426,17 @@ function spawnPhotoOnLine(item, targetPos) {
   clip.position.set(0, 0.57, 0.015);
   card.add(clip);
 
+  if (latestBadgeMesh?.parent) {
+    latestBadgeMesh.parent.remove(latestBadgeMesh);
+  }
+  const topBadge = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.14, 0.04),
+    new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+  );
+  topBadge.position.set(-0.28, -0.45, 0.03);
+  card.add(topBadge);
+  latestBadgeMesh = topBadge;
+
   const slotIndex = nextSlotIndex;
   nextSlotIndex = (nextSlotIndex + 1) % 8;
 
@@ -1411,6 +1457,8 @@ function spawnPhotoOnLine(item, targetPos) {
   if (item?.tier === "vip") {
     spawnVipBurst(targetPos);
   }
+
+  lastPrintedHandle = item?.handle || "@viewer";
 
   hungPhotos.push({
     mesh: card,
@@ -1524,6 +1572,8 @@ function processQueue() {
   }
   requestAnimationFrame(ejectStep);
 }
+
+// Modo automático de live: sem clique/seleção manual nas fotos do varal.
 
 // --- CONEXÃO WEBSOCKET COM O SERVER.JS DO LAB ---
 const LAB_WS_URL = new URLSearchParams(window.location.search).get("ws") || "ws://localhost:3001";
@@ -1653,7 +1703,7 @@ function animate() {
   const posAttr = rainGeo.getAttribute("position");
   for (let i = 0; i < rainCount; i++) {
     let y = posAttr.getY(i) - 0.045;
-    if (y < -0.95) y = 0.95;
+    if (y < -1.02) y = 1.02;
     posAttr.setY(i, y);
   }
   posAttr.needsUpdate = true;
