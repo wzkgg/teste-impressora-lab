@@ -998,7 +998,7 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", handleViewportChange);
 }
 
-// --- FILA, IMPRESSÃO SUAVE E VARAL ---
+// --- FILA, IMPRESSÃO RETA DE BAIXO PARA CIMA E VARAL ---
 const queue = [];
 const hungPhotos = [];
 const avatarImgCache = new Map();
@@ -1160,42 +1160,39 @@ function processQueue() {
   updateHud();
 
   const ejectDuration = 1150;
-  const settleDuration = 280;
+  const settleDuration = 260;
   const flyDuration = 820;
 
   ambientAudio.playPrinterCycle(ejectDuration);
 
-  // Sem flash/piscada de tela: pivô na fenda para a foto subir de baixo para cima inteira
-  const ejectPivot = new THREE.Group();
+  // Foto reta na vertical, subindo de baixo para cima pela fenda (sem inclinar nem piscar)
   const pScale = printerGroup.scale.x;
-  ejectPivot.position.set(
-    printerGroup.position.x + 0.16 * pScale,
-    printerGroup.position.y + 0.56 * pScale,
-    printerGroup.position.z + 0.42 * pScale
-  );
-  ejectPivot.scale.setScalar(pScale);
-  scene.add(ejectPivot);
+  const baseX = printerGroup.position.x + 0.16 * pScale;
+  const baseZ = printerGroup.position.z + 0.52 * pScale;
+  const startY = printerGroup.position.y + 0.58 * pScale;
+  const endY = printerGroup.position.y + 1.48 * pScale;
 
   const sheet = new THREE.Mesh(
     new THREE.BoxGeometry(0.86, 1.08, 0.024),
     new THREE.MeshBasicMaterial({ map: makePhotoTexture(item) })
   );
-  sheet.position.set(0, 0.54, 0);
-  ejectPivot.add(sheet);
-
-  ejectPivot.rotation.x = -1.28;
+  sheet.scale.setScalar(pScale);
+  sheet.position.set(baseX, startY, baseZ);
+  sheet.rotation.set(0, 0, 0);
+  scene.add(sheet);
 
   const start = performance.now();
 
   function ejectStep(now) {
     const p = Math.min((now - start) / ejectDuration, 1);
-    const ease = 1 - Math.pow(1 - p, 2.2);
+    const ease = 1 - Math.pow(1 - p, 2.1);
 
-    ejectPivot.position.y =
-      printerGroup.position.y + (0.56 + ease * 0.72) * pScale;
-    ejectPivot.position.z =
-      printerGroup.position.z + (0.42 + ease * 0.16) * pScale;
-    ejectPivot.rotation.x = THREE.MathUtils.lerp(-1.28, -0.14, ease);
+    sheet.position.set(
+      baseX,
+      THREE.MathUtils.lerp(startY, endY, ease),
+      baseZ
+    );
+    sheet.rotation.set(0, 0, 0);
 
     if (p < 1) {
       requestAnimationFrame(ejectStep);
@@ -1203,41 +1200,29 @@ function processQueue() {
     }
 
     const settleStart = performance.now();
-    const waitPos = ejectPivot.position.clone();
+    const waitPos = sheet.position.clone();
 
     function settleStep(tNow) {
       const s = Math.min((tNow - settleStart) / settleDuration, 1);
-      ejectPivot.position.y = waitPos.y + Math.sin(s * Math.PI) * 0.03 * pScale;
+      sheet.position.y = waitPos.y + Math.sin(s * Math.PI) * 0.03 * pScale;
 
       if (s < 1) {
         requestAnimationFrame(settleStep);
         return;
       }
 
-      ejectPivot.updateMatrixWorld(true);
-      const liftPos = new THREE.Vector3();
-      const liftQuat = new THREE.Quaternion();
-      sheet.getWorldPosition(liftPos);
-      sheet.getWorldQuaternion(liftQuat);
-
-      ejectPivot.remove(sheet);
-      scene.remove(ejectPivot);
-
-      sheet.position.copy(liftPos);
-      sheet.quaternion.copy(liftQuat);
-      scene.add(sheet);
-
       const flyStart = performance.now();
+      const liftPos = sheet.position.clone();
       const clearTarget = targetSlotPos.clone().add(new THREE.Vector3(0, 0, 0.32));
-      const targetQuat = new THREE.Quaternion();
 
       function flyStep(fNow) {
         const f = Math.min((fNow - flyStart) / flyDuration, 1);
         const smooth = f * f * (3 - 2 * f);
 
         sheet.position.lerpVectors(liftPos, clearTarget, smooth);
-        sheet.position.y += Math.sin(f * Math.PI) * 0.38;
-        sheet.quaternion.slerpQuaternions(liftQuat, targetQuat, smooth);
+        sheet.position.y += Math.sin(f * Math.PI) * 0.32;
+        sheet.scale.setScalar(THREE.MathUtils.lerp(pScale, 1, smooth));
+        sheet.rotation.set(0, 0, 0);
 
         if (f < 1) {
           requestAnimationFrame(flyStep);
