@@ -18,7 +18,7 @@ const statusLineEl = document.getElementById("status-line");
 const testPrintBtn = document.getElementById("test-print-btn");
 const clearQueueBtn = document.getElementById("clear-queue-btn");
 
-// --- MÚSICA RELAXANTE SEM AUTOR (WEB AUDIO API - LO-FI AMBIENT) ---
+// --- MÚSICA TRISTE / MELANCÓLICA SEM AUTOR (WEB AUDIO API) ---
 const ambientAudio = (() => {
   let ctx = null;
   let masterGain = null;
@@ -26,21 +26,27 @@ const ambientAudio = (() => {
   let isMuted = false;
   let started = false;
 
-  // Progressão calma: Fmaj7 -> Em7 -> Dm7 -> Cmaj7
+  // Progressão triste: Am7 -> Fmaj7 -> Dm7 -> E7
   const chords = [
+    [220.0, 261.63, 329.63, 392.0],
     [174.61, 220.0, 261.63, 329.63],
-    [164.81, 196.0, 246.94, 293.66],
     [146.83, 174.61, 220.0, 261.63],
-    [130.81, 164.81, 196.0, 246.94]
+    [164.81, 207.65, 246.94, 329.63]
   ];
-  let chordIdx = 0;
+  const melodyNotes = [
+    [440.0, 392.0, 329.63],
+    [349.23, 329.63, 261.63],
+    [293.66, 261.63, 220.0],
+    [329.63, 246.94, 207.65]
+  ];
+  let stepIdx = 0;
 
   function createVinylNoise(audioCtx, dest) {
     const bufferSize = audioCtx.sampleRate * 2;
     const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * (Math.random() > 0.996 ? 0.45 : 0.04);
+      data[i] = (Math.random() * 2 - 1) * (Math.random() > 0.997 ? 0.35 : 0.025);
     }
     const noise = audioCtx.createBufferSource();
     noise.buffer = buffer;
@@ -48,11 +54,11 @@ const ambientAudio = (() => {
 
     const filter = audioCtx.createBiquadFilter();
     filter.type = "bandpass";
-    filter.frequency.value = 1400;
-    filter.Q.value = 0.8;
+    filter.frequency.value = 1100;
+    filter.Q.value = 0.9;
 
     const gain = audioCtx.createGain();
-    gain.gain.value = 0.045;
+    gain.gain.value = 0.035;
 
     noise.connect(filter);
     filter.connect(gain);
@@ -60,10 +66,12 @@ const ambientAudio = (() => {
     noise.start();
   }
 
-  function playPadChord(freqs) {
+  function playSadStep(idx) {
     if (!ctx || !masterGain || isMuted) return;
     const now = ctx.currentTime;
+    const freqs = chords[idx % chords.length];
 
+    // Pad melancólico grave e abafado
     freqs.forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
@@ -73,20 +81,41 @@ const ambientAudio = (() => {
       osc.frequency.setValueAtTime(freq, now);
 
       filter.type = "lowpass";
-      filter.frequency.setValueAtTime(520, now);
-      filter.frequency.exponentialRampToValueAtTime(1150, now + 1.8);
-      filter.frequency.exponentialRampToValueAtTime(480, now + 5.2);
+      filter.frequency.setValueAtTime(340, now);
+      filter.frequency.exponentialRampToValueAtTime(760, now + 2.2);
+      filter.frequency.exponentialRampToValueAtTime(300, now + 5.8);
 
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(i === 0 ? 0.08 : 0.035, now + 1.1);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 5.4);
+      gain.gain.linearRampToValueAtTime(i === 0 ? 0.075 : 0.026, now + 1.4);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 5.9);
 
       osc.connect(filter);
       filter.connect(gain);
       gain.connect(masterGain);
 
       osc.start(now);
-      osc.stop(now + 5.5);
+      osc.stop(now + 6.0);
+    });
+
+    // Linha de piano triste bem suave
+    const notes = melodyNotes[idx % melodyNotes.length];
+    notes.forEach((note, nIdx) => {
+      const t0 = now + nIdx * 1.75;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(note, t0);
+
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(0.042, t0 + 0.18);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.3);
+
+      osc.connect(gain);
+      gain.connect(masterGain);
+
+      osc.start(t0);
+      osc.stop(t0 + 2.35);
     });
   }
 
@@ -97,15 +126,15 @@ const ambientAudio = (() => {
 
     ctx = new AudioCtx();
     masterGain = ctx.createGain();
-    masterGain.gain.value = isMuted ? 0 : 0.35;
+    masterGain.gain.value = isMuted ? 0 : 0.38;
     masterGain.connect(ctx.destination);
 
     createVinylNoise(ctx, masterGain);
-    playPadChord(chords[0]);
+    playSadStep(0);
     chordTimer = setInterval(() => {
-      chordIdx = (chordIdx + 1) % chords.length;
-      playPadChord(chords[chordIdx]);
-    }, 5200);
+      stepIdx += 1;
+      playSadStep(stepIdx);
+    }, 5600);
 
     started = true;
     syncButton();
@@ -119,7 +148,7 @@ const ambientAudio = (() => {
     }
     isMuted = !isMuted;
     if (ctx && masterGain) {
-      masterGain.gain.setTargetAtTime(isMuted ? 0 : 0.35, ctx.currentTime, 0.08);
+      masterGain.gain.setTargetAtTime(isMuted ? 0 : 0.38, ctx.currentTime, 0.08);
     }
     syncButton();
   }
@@ -130,41 +159,40 @@ const ambientAudio = (() => {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(620, now);
-    osc.frequency.exponentialRampToValueAtTime(340, now + 0.09);
-    gain.gain.setValueAtTime(0.03, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.12);
+    gain.gain.setValueAtTime(0.024, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
     osc.connect(gain);
     gain.connect(masterGain);
     osc.start(now);
-    osc.stop(now + 0.11);
+    osc.stop(now + 0.14);
   }
 
-  // Botão discreto no canto superior direito (ao lado do HUD)
   const btn = document.createElement("button");
   btn.id = "ambient-audio-btn";
   btn.type = "button";
-  btn.title = "Música relaxante (sem autor)";
+  btn.title = "Música triste (sem autor)";
   btn.textContent = "♪";
   Object.assign(btn.style, {
     position: "fixed",
     top: "calc(14px + env(safe-area-inset-top, 0px))",
-    right: "calc(126px + env(safe-area-inset-right, 0px))",
+    right: "calc(154px + env(safe-area-inset-right, 0px))",
     zIndex: "40",
-    width: "36px",
-    height: "36px",
+    width: "34px",
+    height: "34px",
     borderRadius: "999px",
     border: "1px solid rgba(255,255,255,0.16)",
-    background: "rgba(24,24,29,0.78)",
+    background: "rgba(24,24,29,0.82)",
     color: "#f8fafc",
-    fontSize: "16px",
+    fontSize: "15px",
     cursor: "pointer",
     backdropFilter: "blur(8px)"
   });
 
   function syncButton() {
     btn.style.opacity = isMuted ? "0.5" : "1";
-    btn.style.borderColor = !started || isMuted ? "rgba(255,255,255,0.16)" : "rgba(134,239,172,0.55)";
+    btn.style.borderColor = !started || isMuted ? "rgba(255,255,255,0.16)" : "rgba(147,197,253,0.6)";
   }
 
   btn.addEventListener("click", (e) => {
@@ -688,7 +716,7 @@ scene.add(lineGroup);
 
 const poleMat = makeToonMat(0x2d323b);
 
-[-2.55, 2.55].forEach((x) => {
+[-2.85, 2.85].forEach((x) => {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 4.35, 14), poleMat);
   pole.position.set(x, -1.02, 0);
   pole.castShadow = true;
@@ -709,17 +737,17 @@ const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
 
 [0.72, -1.06].forEach((yBase, rowIdx) => {
   const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-2.55, yBase, 0),
-    new THREE.Vector3(-1.25, yBase - 0.14, 0.06),
-    new THREE.Vector3(0, yBase - 0.2, 0.08),
-    new THREE.Vector3(1.25, yBase - 0.14, 0.06),
-    new THREE.Vector3(2.55, yBase, 0)
+    new THREE.Vector3(-2.85, yBase, 0),
+    new THREE.Vector3(-1.4, yBase - 0.12, 0.06),
+    new THREE.Vector3(0, yBase - 0.18, 0.08),
+    new THREE.Vector3(1.4, yBase - 0.12, 0.06),
+    new THREE.Vector3(2.85, yBase, 0)
   ]);
   lineGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.018, 8, false), wireMat));
   if (rowIdx === 1) {
     for (let i = 1; i <= 6; i++) {
       const pt = curve.getPoint(i / 7);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 12), bulbMat);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.064, 12, 12), bulbMat);
       bulb.position.set(pt.x, pt.y - 0.11, pt.z + 0.03);
       lineGroup.add(bulb);
     }
@@ -835,7 +863,7 @@ const oledScreen = new THREE.Mesh(
 oledScreen.position.z = 0.055;
 oledGroup.add(oledScreen);
 
-// --- ENQUADRAMENTO RESPONSIVO (CELULAR EM PÉ / TABLET / PC) ---
+// --- ENQUADRAMENTO RESPONSIVO ---
 const heroBounds = new THREE.Box3(
   new THREE.Vector3(-4.7, 0.0, -3.2),
   new THREE.Vector3(4.7, 6.2, 1.3)
@@ -859,10 +887,9 @@ function applyResponsiveCamera(force = false) {
   camera.fov = aspect < 0.72 ? 56 : aspect < 1.15 ? 46 : 40;
   camera.updateProjectionMatrix();
 
-  // Compacta suavemente os extremos no modo retrato para tudo caber sem cortar
   const isPortrait = aspect < 0.85;
   deskGroup.scale.x = isPortrait ? 0.84 : 1;
-  lineGroup.scale.x = isPortrait ? 0.88 : 1;
+  lineGroup.scale.x = isPortrait ? 0.9 : 1;
 
   const maxDpr = width < 500 ? 1.5 : 2;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
@@ -906,7 +933,7 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", handleViewportChange);
 }
 
-// --- FILA, IMPRESSÃO REALISTA E VARAL ---
+// --- FILA, IMPRESSÃO LIMPA E VARAL ---
 const queue = [];
 const hungPhotos = [];
 const avatarImgCache = new Map();
@@ -953,49 +980,59 @@ function makePhotoTexture(item) {
 
   const c = document.createElement("canvas");
   c.width = 320;
-  c.height = 390;
+  c.height = 410;
   const ctx = c.getContext("2d");
 
   ctx.fillStyle = tier === "vip" ? "#fef3c7" : tier === "rose" ? "#ffe4e6" : "#f8fafc";
-  ctx.fillRect(0, 0, 320, 390);
+  ctx.fillRect(0, 0, 320, 410);
 
   if (tier === "vip") {
     ctx.strokeStyle = "#f59e0b";
     ctx.lineWidth = 12;
-    ctx.strokeRect(6, 6, 308, 378);
+    ctx.strokeRect(6, 6, 308, 398);
   } else if (tier === "rose") {
     ctx.strokeStyle = "#f43f5e";
     ctx.lineWidth = 10;
-    ctx.strokeRect(5, 5, 310, 380);
+    ctx.strokeRect(5, 5, 310, 400);
   }
 
   ctx.fillStyle = "#18181b";
-  ctx.fillRect(18, 18, 284, 268);
+  ctx.fillRect(16, 16, 288, 272);
 
   if (avatarImg) {
-    ctx.drawImage(avatarImg, 18, 18, 284, 268);
+    ctx.drawImage(avatarImg, 16, 16, 288, 272);
   } else {
     ctx.fillStyle = tier === "vip" ? "#f59e0b" : "#38bdf8";
-    ctx.font = "800 42px sans-serif";
+    ctx.font = "800 44px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("LIVE", 160, 165);
+    ctx.fillText("LIVE", 160, 168);
   }
 
   if (badge) {
-    ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+    ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
     ctx.beginPath();
-    ctx.roundRect(242, 24, 54, 48, 10);
+    ctx.roundRect(244, 22, 52, 46, 10);
     ctx.fill();
-    ctx.font = "30px sans-serif";
+    ctx.font = "28px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(badge, 269, 58);
+    ctx.fillText(badge, 270, 55);
   }
 
-  const label = handle.length > 16 ? `${handle.slice(0, 15)}…` : handle;
+  // Faixa inferior maior para o @ ficar bem grande e fácil de ler
+  const rawLabel = handle.startsWith("@") ? handle : `@${handle}`;
+  const label = rawLabel.length > 15 ? `${rawLabel.slice(0, 14)}…` : rawLabel;
+
   ctx.fillStyle = "#0f172a";
-  ctx.font = label.length > 12 ? "800 28px sans-serif" : "800 34px sans-serif";
+  ctx.beginPath();
+  ctx.roundRect(14, 300, 292, 92, 14);
+  ctx.fill();
+
+  ctx.fillStyle = tier === "vip" ? "#fde68a" : "#ffffff";
+  const fontSize = label.length <= 9 ? 46 : label.length <= 12 ? 38 : 32;
+  ctx.font = `900 ${fontSize}px sans-serif`;
   ctx.textAlign = "center";
-  ctx.fillText(label, 160, 344);
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, 160, 347);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1005,25 +1042,25 @@ function makePhotoTexture(item) {
 function getSlotPosition(slotIndex) {
   const row = slotIndex < 4 ? 0 : 1;
   const col = slotIndex % 4;
-  const spreadX = window.innerWidth / Math.max(window.innerHeight, 1) < 0.85 ? 1.04 : 1.18;
-  const startX = -1.56 * (spreadX / 1.18);
+  const spreadX = 1.48;
+  const startX = -2.22;
   return new THREE.Vector3(
     startX + col * spreadX,
     row === 0 ? 4.92 : 3.22,
-    row === 0 ? -1.92 : -1.88
+    row === 0 ? -1.86 : -1.82
   );
 }
 
 function spawnPhotoOnLine(item, targetPos) {
   const tex = makePhotoTexture(item);
   const card = new THREE.Mesh(
-    new THREE.BoxGeometry(0.86, 1.04, 0.032),
+    new THREE.BoxGeometry(0.86, 1.08, 0.032),
     new THREE.MeshBasicMaterial({ map: tex })
   );
   addOutline(card, 1.022);
 
   const clip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 0.09), brassMat);
-  clip.position.set(0, 0.56, 0.015);
+  clip.position.set(0, 0.58, 0.015);
   card.add(clip);
 
   const slotIndex = nextSlotIndex;
@@ -1062,46 +1099,45 @@ function processQueue() {
   flashEl?.classList.add("active");
   setTimeout(() => flashEl?.classList.remove("active"), 110);
 
-  // Fase 1: desliza para fora da fenda da impressora com inclinação real
+  // Fase 1: desliza inteira (sem esticar/amassar) para fora da bandeja
   const sheet = new THREE.Mesh(
-    new THREE.BoxGeometry(0.86, 1.04, 0.024),
+    new THREE.BoxGeometry(0.86, 1.08, 0.024),
     new THREE.MeshBasicMaterial({ map: makePhotoTexture(item) })
   );
-  const originPos = new THREE.Vector3(-0.43, DESK_TOP_Y + 0.68, -0.22);
+  const originPos = new THREE.Vector3(-0.43, DESK_TOP_Y + 0.95, -0.18);
   sheet.position.copy(originPos);
-  sheet.scale.set(0.78, 0.15, 1);
-  sheet.rotation.set(-0.95, 0, 0);
+  sheet.rotation.set(-0.32, 0, 0);
   scene.add(sheet);
 
-  const ejectDuration = 950;
-  const flyDuration = 650;
+  const ejectDuration = 800;
+  const flyDuration = 620;
   const start = performance.now();
 
   function ejectStep(now) {
     const p = Math.min((now - start) / ejectDuration, 1);
-    const ease = 1 - Math.pow(1 - p, 3);
+    const ease = 1 - Math.pow(1 - p, 2.5);
 
-    sheet.scale.y = THREE.MathUtils.lerp(0.15, 1.0, ease);
-    sheet.scale.x = THREE.MathUtils.lerp(0.78, 1.0, ease);
-    sheet.position.y = originPos.y + ease * 0.72;
-    sheet.position.z = originPos.z + ease * 0.42;
-    sheet.rotation.x = THREE.MathUtils.lerp(-0.95, -0.35, ease);
+    sheet.position.y = originPos.y + ease * 0.65;
+    sheet.position.z = originPos.z + ease * 0.55;
+    sheet.rotation.x = THREE.MathUtils.lerp(-0.32, -0.06, ease);
 
     if (p < 1) {
       requestAnimationFrame(ejectStep);
       return;
     }
 
-    // Fase 2: arco suave até o varal
+    // Fase 2: arco limpo à frente do varal até o slot
     const flyStart = performance.now();
     const liftPos = sheet.position.clone();
+    const clearTarget = targetSlotPos.clone().add(new THREE.Vector3(0, 0, 0.32));
+
     function flyStep(tNow) {
       const f = Math.min((tNow - flyStart) / flyDuration, 1);
       const s = f * f * (3 - 2 * f);
 
-      sheet.position.lerpVectors(liftPos, targetSlotPos, s);
-      sheet.position.y += Math.sin(f * Math.PI) * 0.55;
-      sheet.rotation.x = THREE.MathUtils.lerp(-0.35, 0, s);
+      sheet.position.lerpVectors(liftPos, clearTarget, s);
+      sheet.position.y += Math.sin(f * Math.PI) * 0.45;
+      sheet.rotation.x = THREE.MathUtils.lerp(-0.06, 0, s);
 
       if (f < 1) {
         requestAnimationFrame(flyStep);
