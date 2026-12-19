@@ -108,7 +108,7 @@ const ambientAudio = (() => {
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.3);
 
       osc.connect(gain);
-      osc.connect(masterGain);
+      gain.connect(masterGain);
 
       osc.start(t0);
       osc.stop(t0 + 2.35);
@@ -783,44 +783,61 @@ paperStack.castShadow = true;
 addOutline(paperStack, 1.02);
 deskGroup.add(paperStack);
 
-// --- LUMINÁRIA SUAVIZADA (SEM ASPECTO DE PIXEL) ---
+// --- LUMINÁRIA CORRIGIDA (ENCAIXE LIMPO + LÂMPADA DENTRO) ---
 const lampGroup = new THREE.Group();
 lampGroup.position.set(-3.65, DESK_TOP_Y + 0.025, -1.9);
 deskGroup.add(lampGroup);
 
 const lampMatSmooth = new THREE.MeshStandardMaterial({
-  color: 0x2a2e37,
-  roughness: 0.45,
+  color: 0x2b303a,
+  roughness: 0.42,
   metalness: 0.35
 });
 
-const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.09, 32), lampMatSmooth);
+const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.09, 36), lampMatSmooth);
 lampBase.position.y = 0.045;
 lampBase.castShadow = true;
 lampGroup.add(lampBase);
 
-const lampArm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 1.45, 20), metalMat);
-lampArm1.position.set(0.18, 0.72, 0.08);
-lampArm1.rotation.z = -0.25;
+const jointPos = new THREE.Vector3(0.34, 1.36, 0.2);
+
+const lampArm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.036, 1.4, 24), metalMat);
+lampArm1.position.set(0.17, 0.71, 0.1);
+lampArm1.rotation.z = -0.24;
+lampArm1.rotation.x = 0.07;
 lampArm1.castShadow = true;
 lampGroup.add(lampArm1);
 
-const lampJoint = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 20), lampMatSmooth);
-lampJoint.position.set(0.36, 1.42, 0.22);
+const lampJoint = new THREE.Mesh(new THREE.SphereGeometry(0.072, 24, 24), lampMatSmooth);
+lampJoint.position.copy(jointPos);
 lampGroup.add(lampJoint);
 
-const lampHead = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.34, 32, 1, false), lampMatSmooth);
-lampHead.position.set(0.58, 1.42, 0.35);
-lampHead.rotation.set(0.85, 0.3, -0.75);
+const headPivot = new THREE.Group();
+headPivot.position.copy(jointPos);
+headPivot.rotation.set(0.55, 0.38, -0.62);
+lampGroup.add(headPivot);
+
+const shadePoints = [
+  new THREE.Vector2(0.05, 0.22),
+  new THREE.Vector2(0.13, 0.18),
+  new THREE.Vector2(0.29, -0.14),
+  new THREE.Vector2(0.26, -0.16),
+  new THREE.Vector2(0.11, 0.14),
+  new THREE.Vector2(0.04, 0.17)
+];
+const shadeGeo = new THREE.LatheGeometry(shadePoints, 36);
+const lampHead = new THREE.Mesh(shadeGeo, lampMatSmooth);
+lampHead.position.set(0.18, -0.02, 0.08);
+lampHead.rotation.z = -0.45;
 lampHead.castShadow = true;
-lampGroup.add(lampHead);
+headPivot.add(lampHead);
 
 const lampBulb = new THREE.Mesh(
-  new THREE.SphereGeometry(0.11, 20, 20),
+  new THREE.SphereGeometry(0.085, 20, 20),
   new THREE.MeshBasicMaterial({ color: 0xffdf9e })
 );
-lampBulb.position.set(0.71, 1.31, 0.44);
-lampGroup.add(lampBulb);
+lampBulb.position.set(0.24, -0.11, 0.11);
+headPivot.add(lampBulb);
 
 // --- VARAL ---
 const lineGroup = new THREE.Group();
