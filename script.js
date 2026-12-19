@@ -783,7 +783,7 @@ paperStack.castShadow = true;
 addOutline(paperStack, 1.02);
 deskGroup.add(paperStack);
 
-// --- LUMINÁRIA CORRIGIDA (ENCAIXE LIMPO + LÂMPADA DENTRO) ---
+// --- LUMINÁRIA CORRIGIDA (BRAÇO NA JUNTA + CÚPULA ALINHADA) ---
 const lampGroup = new THREE.Group();
 lampGroup.position.set(-3.65, DESK_TOP_Y + 0.025, -1.9);
 deskGroup.add(lampGroup);
@@ -791,7 +791,8 @@ deskGroup.add(lampGroup);
 const lampMatSmooth = new THREE.MeshStandardMaterial({
   color: 0x2b303a,
   roughness: 0.42,
-  metalness: 0.35
+  metalness: 0.35,
+  side: THREE.DoubleSide
 });
 
 const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.09, 36), lampMatSmooth);
@@ -799,45 +800,58 @@ lampBase.position.y = 0.045;
 lampBase.castShadow = true;
 lampGroup.add(lampBase);
 
-const jointPos = new THREE.Vector3(0.34, 1.36, 0.2);
+const baseSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 0.12, 24), lampMatSmooth);
+baseSocket.position.y = 0.12;
+lampGroup.add(baseSocket);
 
-const lampArm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.036, 1.4, 24), metalMat);
-lampArm1.position.set(0.17, 0.71, 0.1);
-lampArm1.rotation.z = -0.24;
-lampArm1.rotation.x = 0.07;
+const startArm = new THREE.Vector3(0, 0.14, 0);
+const jointPos = new THREE.Vector3(0.34, 1.34, 0.16);
+const armVec = new THREE.Vector3().subVectors(jointPos, startArm);
+const armLen = armVec.length();
+
+const lampArm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.036, armLen, 24), metalMat);
+lampArm1.position.copy(startArm).addScaledVector(armVec, 0.5);
+lampArm1.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), armVec.clone().normalize());
 lampArm1.castShadow = true;
 lampGroup.add(lampArm1);
 
-const lampJoint = new THREE.Mesh(new THREE.SphereGeometry(0.072, 24, 24), lampMatSmooth);
+const lampJoint = new THREE.Mesh(new THREE.SphereGeometry(0.068, 24, 24), lampMatSmooth);
 lampJoint.position.copy(jointPos);
 lampGroup.add(lampJoint);
 
 const headPivot = new THREE.Group();
 headPivot.position.copy(jointPos);
-headPivot.rotation.set(0.55, 0.38, -0.62);
+headPivot.rotation.set(0.32, 0.35, -0.78);
 lampGroup.add(headPivot);
 
+const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, 0.14, 24), lampMatSmooth);
+neck.position.set(0.05, 0.02, 0);
+neck.rotation.z = -Math.PI / 2;
+headPivot.add(neck);
+
 const shadePoints = [
-  new THREE.Vector2(0.05, 0.22),
-  new THREE.Vector2(0.13, 0.18),
-  new THREE.Vector2(0.29, -0.14),
-  new THREE.Vector2(0.26, -0.16),
-  new THREE.Vector2(0.11, 0.14),
-  new THREE.Vector2(0.04, 0.17)
+  new THREE.Vector2(0.055, 0.0),
+  new THREE.Vector2(0.11, -0.04),
+  new THREE.Vector2(0.28, -0.34),
+  new THREE.Vector2(0.25, -0.36),
+  new THREE.Vector2(0.095, -0.08),
+  new THREE.Vector2(0.045, -0.02)
 ];
 const shadeGeo = new THREE.LatheGeometry(shadePoints, 36);
 const lampHead = new THREE.Mesh(shadeGeo, lampMatSmooth);
-lampHead.position.set(0.18, -0.02, 0.08);
-lampHead.rotation.z = -0.45;
+lampHead.position.set(0.18, 0.08, 0);
+lampHead.rotation.z = -0.38;
 lampHead.castShadow = true;
 headPivot.add(lampHead);
 
-const lampBulb = new THREE.Mesh(
-  new THREE.SphereGeometry(0.085, 20, 20),
-  new THREE.MeshBasicMaterial({ color: 0xffdf9e })
+const innerGlow = new THREE.Mesh(
+  new THREE.CircleGeometry(0.16, 24),
+  new THREE.MeshBasicMaterial({ color: 0xffdf9e, side: THREE.DoubleSide })
 );
-lampBulb.position.set(0.24, -0.11, 0.11);
-headPivot.add(lampBulb);
+innerGlow.position.set(0.25, -0.17, 0);
+innerGlow.rotation.x = Math.PI / 2;
+innerGlow.rotation.z = -0.38;
+headPivot.add(innerGlow);
 
 // --- VARAL ---
 const lineGroup = new THREE.Group();
