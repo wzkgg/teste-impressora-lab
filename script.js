@@ -593,37 +593,37 @@ const baseboard = new THREE.Mesh(
 baseboard.position.set(0, 0.18, -6.62);
 scene.add(baseboard);
 
-// Janela de estúdio com chuva animada
+// Janela reposicionada para não invadir o topo do varal
 const windowGroup = new THREE.Group();
-windowGroup.position.set(0.15, 6.25, -6.62);
+windowGroup.position.set(-0.25, 7.65, -6.62);
 scene.add(windowGroup);
 
-const winFrame = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.3, 0.14), makeToonMat(0x1f222b));
+const winFrame = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.3, 0.14), makeToonMat(0x1f222b));
 windowGroup.add(winFrame);
 
 const winCity = new THREE.Mesh(
-  new THREE.PlaneGeometry(5.32, 3.02),
+  new THREE.PlaneGeometry(4.94, 2.04),
   new THREE.MeshBasicMaterial({ map: createWindowCityTexture() })
 );
 winCity.position.z = 0.08;
 windowGroup.add(winCity);
 
 const rainGeo = new THREE.BufferGeometry();
-const rainCount = 120;
+const rainCount = 90;
 const rainPositions = new Float32Array(rainCount * 3);
 for (let i = 0; i < rainCount; i++) {
-  rainPositions[i * 3] = (Math.random() - 0.5) * 5.1;
-  rainPositions[i * 3 + 1] = (Math.random() - 0.5) * 2.8;
+  rainPositions[i * 3] = (Math.random() - 0.5) * 4.7;
+  rainPositions[i * 3 + 1] = (Math.random() - 0.5) * 1.9;
   rainPositions[i * 3 + 2] = 0.11;
 }
 rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3));
 const rainLines = new THREE.Points(
   rainGeo,
-  new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.045, transparent: true, opacity: 0.45 })
+  new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.04, transparent: true, opacity: 0.42 })
 );
 windowGroup.add(rainLines);
 
-const winBarV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.04, 0.05), makeToonMat(0x1f222b));
+const winBarV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.06, 0.05), makeToonMat(0x1f222b));
 winBarV.position.z = 0.12;
 windowGroup.add(winBarV);
 
@@ -660,35 +660,22 @@ scene.add(shelf);
   scene.add(book);
 });
 
-// Régua de energia + cabo descendo ao chão
-const powerStrip = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.12, 0.22), makeToonMat(0x1e2028));
-powerStrip.position.set(2.4, 0.06, -1.7);
+// Régua de energia + cabo rente ao chão/parede (sem cruzar a mesa)
+const powerStrip = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.1, 0.18), makeToonMat(0x1e2028));
+powerStrip.position.set(3.45, 0.05, -2.05);
 scene.add(powerStrip);
 
 const cableCurve = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(2.4, 0.1, -1.7),
-  new THREE.Vector3(2.85, 0.75, -1.85),
-  new THREE.Vector3(3.45, 1.48, -1.75)
+  new THREE.Vector3(3.45, 0.08, -2.05),
+  new THREE.Vector3(3.85, 0.06, -2.35),
+  new THREE.Vector3(4.35, 0.38, -2.45)
 ]);
 scene.add(
   new THREE.Mesh(
-    new THREE.TubeGeometry(cableCurve, 20, 0.025, 8, false),
+    new THREE.TubeGeometry(cableCurve, 18, 0.02, 8, false),
     new THREE.MeshBasicMaterial({ color: 0x111318 })
   )
 );
-
-// Encosto discreto de cadeira atrás da mesa
-const chairGroup = new THREE.Group();
-chairGroup.position.set(1.75, 0, -2.55);
-chairGroup.rotation.y = 0.25;
-scene.add(chairGroup);
-const chairBack = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.35, 0.16), makeToonMat(0x1e222b));
-chairBack.position.set(0, 2.05, 0);
-addOutline(chairBack, 1.03);
-chairGroup.add(chairBack);
-const chairPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.4, 12), makeToonMat(0x2d323b));
-chairPost.position.set(0, 0.7, 0);
-chairGroup.add(chairPost);
 
 // --- MESA DE ESCRITÓRIO ---
 const deskGroup = new THREE.Group();
@@ -1080,7 +1067,7 @@ function drawOled(statusText, queueCount, pulse = 0) {
   oledCtx.fillStyle = "#94a3b8";
   oledCtx.font = "700 22px monospace";
   oledCtx.textAlign = "left";
-  oledCtx.fillText("LIVE-PRINTER v3", 80, 60);
+  oledCtx.fillText("LIVE-PRINTER v3.1", 80, 60);
 
   oledCtx.fillStyle = "#e0f2fe";
   oledCtx.font = "800 50px sans-serif";
@@ -1162,7 +1149,7 @@ controls.addEventListener("start", () => {
 });
 
 const cameraPresets = {
-  1: { pos: null, target: null }, // Geral (calculado responsivamente)
+  1: { pos: null, target: null },
   2: { pos: new THREE.Vector3(-0.55, 3.35, 2.85), target: new THREE.Vector3(-0.55, 2.45, -0.65) },
   3: { pos: new THREE.Vector3(-0.25, 4.75, 5.2), target: new THREE.Vector3(-0.25, 4.45, -2.0) }
 };
@@ -1666,7 +1653,7 @@ function animate() {
   const posAttr = rainGeo.getAttribute("position");
   for (let i = 0; i < rainCount; i++) {
     let y = posAttr.getY(i) - 0.045;
-    if (y < -1.42) y = 1.42;
+    if (y < -0.95) y = 0.95;
     posAttr.setY(i, y);
   }
   posAttr.needsUpdate = true;
