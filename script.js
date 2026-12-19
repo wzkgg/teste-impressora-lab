@@ -149,13 +149,11 @@ const ambientAudio = (() => {
     syncButton();
   }
 
-  // Som realista de impressora (motor de passo + rolete de papel + click final)
   function playPrinterCycle(durationMs = 1150) {
     if (!ctx || !masterGain || isMuted) return;
     const now = ctx.currentTime;
     const totalSec = durationMs / 1000;
 
-    // 1. Ruído filtrado do rolete deslizando o papel
     const noiseLen = Math.max(1, Math.floor(ctx.sampleRate * totalSec));
     const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
     const ch = noiseBuf.getChannelData(0);
@@ -182,7 +180,6 @@ const ambientAudio = (() => {
     noise.start(now);
     noise.stop(now + totalSec + 0.02);
 
-    // 2. Pulsos discretos de motor de passo
     const pulses = 6;
     for (let i = 0; i < pulses; i++) {
       const t0 = now + (i / pulses) * (totalSec * 0.85);
@@ -202,7 +199,6 @@ const ambientAudio = (() => {
       osc.stop(t0 + 0.1);
     }
 
-    // 3. Click seco quando o papel termina de ejetar
     const clickT = now + totalSec * 0.94;
     const clickOsc = ctx.createOscillator();
     const clickGain = ctx.createGain();
@@ -1169,25 +1165,37 @@ function processQueue() {
 
   ambientAudio.playPrinterCycle(ejectDuration);
 
-  // Sem flash/piscada de tela: apenas o papel deslizando suave da bandeja
+  // Sem flash/piscada de tela: pivô na fenda para a foto subir de baixo para cima inteira
+  const ejectPivot = new THREE.Group();
+  const pScale = printerGroup.scale.x;
+  ejectPivot.position.set(
+    printerGroup.position.x + 0.16 * pScale,
+    printerGroup.position.y + 0.56 * pScale,
+    printerGroup.position.z + 0.42 * pScale
+  );
+  ejectPivot.scale.setScalar(pScale);
+  scene.add(ejectPivot);
+
   const sheet = new THREE.Mesh(
     new THREE.BoxGeometry(0.86, 1.08, 0.024),
     new THREE.MeshBasicMaterial({ map: makePhotoTexture(item) })
   );
-  const originPos = new THREE.Vector3(-0.43, DESK_TOP_Y + 0.88, -0.22);
-  sheet.position.copy(originPos);
-  sheet.rotation.set(-0.24, 0, 0);
-  scene.add(sheet);
+  sheet.position.set(0, 0.54, 0);
+  ejectPivot.add(sheet);
+
+  ejectPivot.rotation.x = -1.28;
 
   const start = performance.now();
 
   function ejectStep(now) {
     const p = Math.min((now - start) / ejectDuration, 1);
-    const ease = 1 - Math.pow(1 - p, 2);
+    const ease = 1 - Math.pow(1 - p, 2.2);
 
-    sheet.position.y = originPos.y + ease * 0.68;
-    sheet.position.z = originPos.z + ease * 0.56;
-    sheet.rotation.x = THREE.MathUtils.lerp(-0.24, -0.04, ease);
+    ejectPivot.position.y =
+      printerGroup.position.y + (0.56 + ease * 0.72) * pScale;
+    ejectPivot.position.z =
+      printerGroup.position.z + (0.42 + ease * 0.16) * pScale;
+    ejectPivot.rotation.x = THREE.MathUtils.lerp(-1.28, -0.14, ease);
 
     if (p < 1) {
       requestAnimationFrame(ejectStep);
@@ -1195,20 +1203,33 @@ function processQueue() {
     }
 
     const settleStart = performance.now();
-    const waitPos = sheet.position.clone();
+    const waitPos = ejectPivot.position.clone();
 
     function settleStep(tNow) {
       const s = Math.min((tNow - settleStart) / settleDuration, 1);
-      sheet.position.y = waitPos.y + Math.sin(s * Math.PI) * 0.03;
+      ejectPivot.position.y = waitPos.y + Math.sin(s * Math.PI) * 0.03 * pScale;
 
       if (s < 1) {
         requestAnimationFrame(settleStep);
         return;
       }
 
+      ejectPivot.updateMatrixWorld(true);
+      const liftPos = new THREE.Vector3();
+      const liftQuat = new THREE.Quaternion();
+      sheet.getWorldPosition(liftPos);
+      sheet.getWorldQuaternion(liftQuat);
+
+      ejectPivot.remove(sheet);
+      scene.remove(ejectPivot);
+
+      sheet.position.copy(liftPos);
+      sheet.quaternion.copy(liftQuat);
+      scene.add(sheet);
+
       const flyStart = performance.now();
-      const liftPos = sheet.position.clone();
       const clearTarget = targetSlotPos.clone().add(new THREE.Vector3(0, 0, 0.32));
+      const targetQuat = new THREE.Quaternion();
 
       function flyStep(fNow) {
         const f = Math.min((fNow - flyStart) / flyDuration, 1);
@@ -1216,7 +1237,7 @@ function processQueue() {
 
         sheet.position.lerpVectors(liftPos, clearTarget, smooth);
         sheet.position.y += Math.sin(f * Math.PI) * 0.38;
-        sheet.rotation.x = THREE.MathUtils.lerp(-0.04, 0, smooth);
+        sheet.quaternion.slerpQuaternions(liftQuat, targetQuat, smooth);
 
         if (f < 1) {
           requestAnimationFrame(flyStep);
