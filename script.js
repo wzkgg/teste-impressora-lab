@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 const container = document.getElementById("canvas-container");
-const flashEl = document.getElementById("camera-flash");
 const counterEl = document.getElementById("photo-counter");
 const queuePillEl = document.getElementById("queue-pill");
 const drawerEl = document.getElementById("live-drawer");
@@ -18,7 +17,7 @@ const statusLineEl = document.getElementById("status-line");
 const testPrintBtn = document.getElementById("test-print-btn");
 const clearQueueBtn = document.getElementById("clear-queue-btn");
 
-// --- MÚSICA TRISTE / MELANCÓLICA SEM AUTOR (WEB AUDIO API) ---
+// --- MÚSICA TRISTE SEM AUTOR + SOM DE IMPRESSORA (WEB AUDIO API) ---
 const ambientAudio = (() => {
   let ctx = null;
   let masterGain = null;
@@ -26,7 +25,6 @@ const ambientAudio = (() => {
   let isMuted = false;
   let started = false;
 
-  // Progressão triste: Am7 -> Fmaj7 -> Dm7 -> E7
   const chords = [
     [220.0, 261.63, 329.63, 392.0],
     [174.61, 220.0, 261.63, 329.63],
@@ -71,7 +69,6 @@ const ambientAudio = (() => {
     const now = ctx.currentTime;
     const freqs = chords[idx % chords.length];
 
-    // Pad melancólico grave e abafado
     freqs.forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
@@ -97,7 +94,6 @@ const ambientAudio = (() => {
       osc.stop(now + 6.0);
     });
 
-    // Linha de piano triste bem suave
     const notes = melodyNotes[idx % melodyNotes.length];
     notes.forEach((note, nIdx) => {
       const t0 = now + nIdx * 1.75;
@@ -153,20 +149,72 @@ const ambientAudio = (() => {
     syncButton();
   }
 
-  function playPrintTick() {
+  // Som realista de impressora (motor de passo + rolete de papel + click final)
+  function playPrinterCycle(durationMs = 1150) {
     if (!ctx || !masterGain || isMuted) return;
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(420, now);
-    osc.frequency.exponentialRampToValueAtTime(240, now + 0.12);
-    gain.gain.setValueAtTime(0.024, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
-    osc.connect(gain);
-    gain.connect(masterGain);
-    osc.start(now);
-    osc.stop(now + 0.14);
+    const totalSec = durationMs / 1000;
+
+    // 1. Ruído filtrado do rolete deslizando o papel
+    const noiseLen = Math.max(1, Math.floor(ctx.sampleRate * totalSec));
+    const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+    const ch = noiseBuf.getChannelData(0);
+    for (let i = 0; i < noiseLen; i++) {
+      ch[i] = (Math.random() * 2 - 1) * 0.4;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuf;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(1650, now);
+    bp.Q.value = 1.4;
+
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.0001, now);
+    nGain.gain.linearRampToValueAtTime(0.05, now + 0.08);
+    nGain.gain.setValueAtTime(0.045, now + totalSec * 0.78);
+    nGain.gain.exponentialRampToValueAtTime(0.0001, now + totalSec);
+
+    noise.connect(bp);
+    bp.connect(nGain);
+    nGain.connect(masterGain);
+    noise.start(now);
+    noise.stop(now + totalSec + 0.02);
+
+    // 2. Pulsos discretos de motor de passo
+    const pulses = 6;
+    for (let i = 0; i < pulses; i++) {
+      const t0 = now + (i / pulses) * (totalSec * 0.85);
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(155 + (i % 2) * 28, t0);
+      osc.frequency.exponentialRampToValueAtTime(92, t0 + 0.075);
+
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(0.032, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(t0);
+      osc.stop(t0 + 0.1);
+    }
+
+    // 3. Click seco quando o papel termina de ejetar
+    const clickT = now + totalSec * 0.94;
+    const clickOsc = ctx.createOscillator();
+    const clickGain = ctx.createGain();
+    clickOsc.type = "sine";
+    clickOsc.frequency.setValueAtTime(740, clickT);
+    clickOsc.frequency.exponentialRampToValueAtTime(220, clickT + 0.035);
+    clickGain.gain.setValueAtTime(0.04, clickT);
+    clickGain.gain.exponentialRampToValueAtTime(0.0001, clickT + 0.045);
+    clickOsc.connect(clickGain);
+    clickGain.connect(masterGain);
+    clickOsc.start(clickT);
+    clickOsc.stop(clickT + 0.05);
   }
 
   const btn = document.createElement("button");
@@ -210,7 +258,7 @@ const ambientAudio = (() => {
   window.addEventListener("pointerdown", unlockOnce, { passive: true });
   window.addEventListener("keydown", unlockOnce, { passive: true });
 
-  return { playPrintTick };
+  return { playPrinterCycle };
 })();
 
 // --- GRADIENTE CEL-SHADING (ESTILO GAME) ---
@@ -806,7 +854,13 @@ const oledCtx = oledCanvas.getContext("2d");
 const oledTex = new THREE.CanvasTexture(oledCanvas);
 oledTex.colorSpace = THREE.SRGBColorSpace;
 
+let lastOledKey = "";
 function drawOled(statusText, queueCount, pulse = 0) {
+  const pulseBucket = statusText === "PRINTING" ? Math.floor(pulse * 3) : 0;
+  const key = `${statusText}|${queueCount}|${pulseBucket}`;
+  if (key === lastOledKey) return;
+  lastOledKey = key;
+
   oledCtx.fillStyle = "#061021";
   oledCtx.fillRect(0, 0, 512, 256);
 
@@ -831,7 +885,9 @@ function drawOled(statusText, queueCount, pulse = 0) {
 
   oledCtx.fillStyle = "#0f172a";
   oledCtx.fillRect(44, 158, 424, 42);
-  const fillW = statusText === "PRINTING" ? 120 + (Math.sin(pulse * 5) * 0.5 + 0.5) * 304 : Math.min(424, 72 + queueCount * 42);
+  const fillW = statusText === "PRINTING"
+    ? 120 + (Math.sin(pulseBucket * 1.1) * 0.5 + 0.5) * 304
+    : Math.min(424, 72 + queueCount * 42);
   oledCtx.fillStyle = statusText === "PRINTING" ? "#f59e0b" : "#38bdf8";
   oledCtx.fillRect(44, 158, fillW, 42);
 
@@ -878,6 +934,9 @@ controls.addEventListener("start", () => {
   userInteracted = true;
 });
 
+const _rendererSize = new THREE.Vector2();
+let lastAspectBucket = "";
+
 function applyResponsiveCamera(force = false) {
   const width = Math.max(window.innerWidth, 1);
   const height = Math.max(window.innerHeight, 1);
@@ -888,12 +947,22 @@ function applyResponsiveCamera(force = false) {
   camera.updateProjectionMatrix();
 
   const isPortrait = aspect < 0.85;
-  deskGroup.scale.x = isPortrait ? 0.84 : 1;
-  lineGroup.scale.x = isPortrait ? 0.9 : 1;
+  const bucket = `${isPortrait ? "p" : "l"}:${width < 500 ? 1 : 2}`;
+  if (bucket !== lastAspectBucket) {
+    lastAspectBucket = bucket;
+    deskGroup.scale.x = isPortrait ? 0.84 : 1;
+    lineGroup.scale.x = isPortrait ? 0.9 : 1;
+  }
 
   const maxDpr = width < 500 ? 1.5 : 2;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-  renderer.setSize(width, height);
+  const targetDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+  if (renderer.getPixelRatio() !== targetDpr) {
+    renderer.setPixelRatio(targetDpr);
+  }
+  renderer.getSize(_rendererSize);
+  if (_rendererSize.x !== width || _rendererSize.y !== height) {
+    renderer.setSize(width, height, false);
+  }
 
   if (userInteracted && !force) return;
 
@@ -921,7 +990,7 @@ applyResponsiveCamera(true);
 let resizeTimer = null;
 function handleViewportChange() {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => applyResponsiveCamera(false), 80);
+  resizeTimer = setTimeout(() => applyResponsiveCamera(false), 120);
 }
 
 window.addEventListener("resize", handleViewportChange);
@@ -933,7 +1002,7 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", handleViewportChange);
 }
 
-// --- FILA, IMPRESSÃO LIMPA E VARAL ---
+// --- FILA, IMPRESSÃO SUAVE E VARAL ---
 const queue = [];
 const hungPhotos = [];
 const avatarImgCache = new Map();
@@ -1018,7 +1087,6 @@ function makePhotoTexture(item) {
     ctx.fillText(badge, 270, 55);
   }
 
-  // Faixa inferior maior para o @ ficar bem grande e fácil de ler
   const rawLabel = handle.startsWith("@") ? handle : `@${handle}`;
   const label = rawLabel.length > 15 ? `${rawLabel.slice(0, 14)}…` : rawLabel;
 
@@ -1095,64 +1163,77 @@ function processQueue() {
   const targetSlotPos = getSlotPosition(nextSlotIndex);
   updateHud();
 
-  ambientAudio.playPrintTick();
-  flashEl?.classList.add("active");
-  setTimeout(() => flashEl?.classList.remove("active"), 110);
+  const ejectDuration = 1150;
+  const settleDuration = 280;
+  const flyDuration = 820;
 
-  // Fase 1: desliza inteira (sem esticar/amassar) para fora da bandeja
+  ambientAudio.playPrinterCycle(ejectDuration);
+
+  // Sem flash/piscada de tela: apenas o papel deslizando suave da bandeja
   const sheet = new THREE.Mesh(
     new THREE.BoxGeometry(0.86, 1.08, 0.024),
     new THREE.MeshBasicMaterial({ map: makePhotoTexture(item) })
   );
-  const originPos = new THREE.Vector3(-0.43, DESK_TOP_Y + 0.95, -0.18);
+  const originPos = new THREE.Vector3(-0.43, DESK_TOP_Y + 0.88, -0.22);
   sheet.position.copy(originPos);
-  sheet.rotation.set(-0.32, 0, 0);
+  sheet.rotation.set(-0.24, 0, 0);
   scene.add(sheet);
 
-  const ejectDuration = 800;
-  const flyDuration = 620;
   const start = performance.now();
 
   function ejectStep(now) {
     const p = Math.min((now - start) / ejectDuration, 1);
-    const ease = 1 - Math.pow(1 - p, 2.5);
+    const ease = 1 - Math.pow(1 - p, 2);
 
-    sheet.position.y = originPos.y + ease * 0.65;
-    sheet.position.z = originPos.z + ease * 0.55;
-    sheet.rotation.x = THREE.MathUtils.lerp(-0.32, -0.06, ease);
+    sheet.position.y = originPos.y + ease * 0.68;
+    sheet.position.z = originPos.z + ease * 0.56;
+    sheet.rotation.x = THREE.MathUtils.lerp(-0.24, -0.04, ease);
 
     if (p < 1) {
       requestAnimationFrame(ejectStep);
       return;
     }
 
-    // Fase 2: arco limpo à frente do varal até o slot
-    const flyStart = performance.now();
-    const liftPos = sheet.position.clone();
-    const clearTarget = targetSlotPos.clone().add(new THREE.Vector3(0, 0, 0.32));
+    const settleStart = performance.now();
+    const waitPos = sheet.position.clone();
 
-    function flyStep(tNow) {
-      const f = Math.min((tNow - flyStart) / flyDuration, 1);
-      const s = f * f * (3 - 2 * f);
+    function settleStep(tNow) {
+      const s = Math.min((tNow - settleStart) / settleDuration, 1);
+      sheet.position.y = waitPos.y + Math.sin(s * Math.PI) * 0.03;
 
-      sheet.position.lerpVectors(liftPos, clearTarget, s);
-      sheet.position.y += Math.sin(f * Math.PI) * 0.45;
-      sheet.rotation.x = THREE.MathUtils.lerp(-0.06, 0, s);
-
-      if (f < 1) {
-        requestAnimationFrame(flyStep);
-      } else {
-        scene.remove(sheet);
-        sheet.material?.map?.dispose();
-        sheet.material?.dispose();
-        totalPrinted += 1;
-        spawnPhotoOnLine(item, targetSlotPos);
-        isPrinting = false;
-        updateHud();
-        processQueue();
+      if (s < 1) {
+        requestAnimationFrame(settleStep);
+        return;
       }
+
+      const flyStart = performance.now();
+      const liftPos = sheet.position.clone();
+      const clearTarget = targetSlotPos.clone().add(new THREE.Vector3(0, 0, 0.32));
+
+      function flyStep(fNow) {
+        const f = Math.min((fNow - flyStart) / flyDuration, 1);
+        const smooth = f * f * (3 - 2 * f);
+
+        sheet.position.lerpVectors(liftPos, clearTarget, smooth);
+        sheet.position.y += Math.sin(f * Math.PI) * 0.38;
+        sheet.rotation.x = THREE.MathUtils.lerp(-0.04, 0, smooth);
+
+        if (f < 1) {
+          requestAnimationFrame(flyStep);
+        } else {
+          scene.remove(sheet);
+          sheet.material?.map?.dispose();
+          sheet.material?.dispose();
+          totalPrinted += 1;
+          spawnPhotoOnLine(item, targetSlotPos);
+          isPrinting = false;
+          updateHud();
+          processQueue();
+        }
+      }
+      requestAnimationFrame(flyStep);
     }
-    requestAnimationFrame(flyStep);
+    requestAnimationFrame(settleStep);
   }
   requestAnimationFrame(ejectStep);
 }
