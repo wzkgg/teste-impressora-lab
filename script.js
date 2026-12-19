@@ -217,7 +217,7 @@ controls.minDistance = 4.5;
 controls.maxDistance = 20.0;
 controls.maxPolarAngle = Math.PI * 0.51;
 
-// --- LUZES DE ESCRITÓRIO (QUENTES E NATURAIS, SEM NEON) ---
+// --- LUZES DE ESCRITÓRIO ---
 scene.add(new THREE.HemisphereLight(0xf5efe6, 0x2a2520, 0.85));
 
 const keyLight = new THREE.DirectionalLight(0xfff1dc, 1.85);
@@ -315,7 +315,7 @@ scene.add(shelf);
   scene.add(book);
 });
 
-// --- MESA DE ESCRITÓRIO (ALTURA REAL + MADEIRA) ---
+// --- MESA DE ESCRITÓRIO ---
 const deskGroup = new THREE.Group();
 scene.add(deskGroup);
 
@@ -700,12 +700,28 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", handleViewportChange);
 }
 
-// --- FILA, IMPRESSÃO E VARAL ---
+// --- FILA, IMPRESSÃO E VARAL (COM AVATAR, TIER E BADGE) ---
 const queue = [];
 const hungPhotos = [];
+const avatarImgCache = new Map();
 let isPaused = false;
 let isPrinting = false;
 let totalPrinted = 0;
+
+function loadAvatarImage(dataUrl) {
+  if (!dataUrl) return Promise.resolve(null);
+  if (avatarImgCache.has(dataUrl)) return Promise.resolve(avatarImgCache.get(dataUrl));
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      avatarImgCache.set(dataUrl, img);
+      resolve(img);
+    };
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
 
 function getOledStatus() {
   if (isPaused) return "PAUSED";
@@ -714,35 +730,72 @@ function getOledStatus() {
 }
 
 function updateHud() {
-  counterEl.textContent = `${totalPrinted} FOTOS`;
-  queuePillEl.textContent = `Fila: ${queue.length}`;
-  queuePillEl.classList.toggle("is-busy", isPrinting || queue.length > 0);
+  if (counterEl) counterEl.textContent = `${totalPrinted} FOTOS`;
+  if (queuePillEl) {
+    queuePillEl.textContent = `Fila: ${queue.length}`;
+    queuePillEl.classList.toggle("is-busy", isPrinting || queue.length > 0);
+  }
   drawOled(getOledStatus(), queue.length, 0);
 }
 
-function makePhotoTexture(handle) {
+function makePhotoTexture(item) {
+  const handle = typeof item === "string" ? item : item?.handle || "@viewer";
+  const avatarImg = typeof item === "object" ? item?.avatarImg : null;
+  const tier = typeof item === "object" ? item?.tier || "standard" : "standard";
+  const badge = typeof item === "object" ? item?.badge || "" : "";
+
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 310;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#f8fafc";
+
+  // Moldura Polaroid com destaque para VIP / Rose
+  ctx.fillStyle = tier === "vip" ? "#fef3c7" : tier === "rose" ? "#ffe4e6" : "#f8fafc";
   ctx.fillRect(0, 0, 256, 310);
+
+  if (tier === "vip") {
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, 246, 300);
+  } else if (tier === "rose") {
+    ctx.strokeStyle = "#f43f5e";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, 248, 302);
+  }
+
+  // Área da foto
   ctx.fillStyle = "#18181b";
   ctx.fillRect(16, 16, 224, 206);
-  ctx.fillStyle = "#f59e0b";
-  ctx.font = "800 32px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("LIVE", 128, 130);
+
+  if (avatarImg) {
+    ctx.drawImage(avatarImg, 16, 16, 224, 206);
+  } else {
+    ctx.fillStyle = tier === "vip" ? "#f59e0b" : "#38bdf8";
+    ctx.font = "800 34px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("LIVE", 128, 130);
+  }
+
+  if (badge) {
+    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+    ctx.fillRect(184, 22, 48, 44);
+    ctx.font = "28px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(badge, 208, 54);
+  }
+
   ctx.fillStyle = "#0f172a";
   ctx.font = "700 22px sans-serif";
-  ctx.fillText(handle || "@viewer", 128, 268);
+  ctx.textAlign = "center";
+  ctx.fillText(handle.slice(0, 18), 128, 268);
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-function spawnPhotoOnLine(handle) {
-  const tex = makePhotoTexture(handle);
+function spawnPhotoOnLine(item) {
+  const tex = makePhotoTexture(item);
   const card = new THREE.Mesh(
     new THREE.BoxGeometry(0.66, 0.8, 0.03),
     new THREE.MeshBasicMaterial({ map: tex })
@@ -773,15 +826,15 @@ function processQueue() {
     return;
   }
   isPrinting = true;
-  const handle = queue.shift();
+  const item = queue.shift();
   updateHud();
 
-  flashEl.classList.add("active");
-  setTimeout(() => flashEl.classList.remove("active"), 130);
+  flashEl?.classList.add("active");
+  setTimeout(() => flashEl?.classList.remove("active"), 130);
 
   const sheet = new THREE.Mesh(
     new THREE.BoxGeometry(0.66, 0.8, 0.025),
-    new THREE.MeshBasicMaterial({ map: makePhotoTexture(handle) })
+    new THREE.MeshBasicMaterial({ map: makePhotoTexture(item) })
   );
   sheet.position.set(-0.27, DESK_TOP_Y + 1.15, -0.45);
   scene.add(sheet);
@@ -797,7 +850,7 @@ function processQueue() {
     } else {
       scene.remove(sheet);
       totalPrinted += 1;
-      spawnPhotoOnLine(handle);
+      spawnPhotoOnLine(item);
       isPrinting = false;
       updateHud();
       processQueue();
@@ -806,51 +859,114 @@ function processQueue() {
   requestAnimationFrame(step);
 }
 
-// Eventos do HUD
-drawerToggleBtn.addEventListener("click", () => {
-  const closed = drawerEl.classList.toggle("is-closed");
+// --- CONEXÃO WEBSOCKET COM O SERVER.JS DO LAB ---
+const LAB_WS_URL = new URLSearchParams(window.location.search).get("ws") || "ws://localhost:3001";
+let labSocket = null;
+
+function connectLabServer() {
+  try {
+    labSocket = new WebSocket(LAB_WS_URL);
+  } catch {
+    return;
+  }
+
+  labSocket.addEventListener("open", () => {
+    if (statusLineEl) {
+      statusLineEl.textContent = `WS conectado (${LAB_WS_URL})`;
+      statusLineEl.classList.add("is-ok");
+    }
+  });
+
+  labSocket.addEventListener("message", async (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "TARGET_USER_STATUS" && msg.username && handleInputEl) {
+        handleInputEl.value = msg.username.startsWith("@") ? msg.username : `@${msg.username}`;
+      }
+      if (msg.type === "LIVE_PRINTER_EVENT") {
+        const handle = msg.username ? (msg.username.startsWith("@") ? msg.username : `@${msg.username}`) : "@viewer";
+        const avatarImg = await loadAvatarImage(msg.avatarUrl);
+        queue.push({ handle, avatarImg, tier: msg.tier || "standard", badge: msg.badge || "💬" });
+        updateHud();
+        processQueue();
+      }
+    } catch {}
+  });
+
+  labSocket.addEventListener("close", () => {
+    if (statusLineEl) {
+      statusLineEl.textContent = "WS desconectado — tentando reconectar...";
+      statusLineEl.classList.remove("is-ok");
+    }
+    setTimeout(connectLabServer, 3000);
+  });
+}
+
+// Gatilho rápido no console para simular fila real pelo servidor
+window.__labEmit = (kind = "gift", username = "wzkgg") => {
+  if (labSocket?.readyState === WebSocket.OPEN) {
+    labSocket.send(JSON.stringify({ type: "LAB_SIMULATE", kind, username }));
+  }
+};
+
+// --- EVENTOS DO HUD ---
+drawerToggleBtn?.addEventListener("click", () => {
+  const closed = drawerEl?.classList.toggle("is-closed");
   drawerToggleBtn.classList.toggle("is-open", !closed);
 });
-closeDrawerBtn.addEventListener("click", () => {
-  drawerEl.classList.add("is-closed");
-  drawerToggleBtn.classList.remove("is-open");
+closeDrawerBtn?.addEventListener("click", () => {
+  drawerEl?.classList.add("is-closed");
+  drawerToggleBtn?.classList.remove("is-open");
 });
-hideDrawerBtn.addEventListener("click", () => {
-  drawerEl.classList.add("is-hidden-permanently");
-  restorePillEl.classList.add("is-visible");
+hideDrawerBtn?.addEventListener("click", () => {
+  drawerEl?.classList.add("is-hidden-permanently");
+  restorePillEl?.classList.add("is-visible");
 });
-restorePillEl.addEventListener("click", () => {
-  drawerEl.classList.remove("is-hidden-permanently", "is-closed");
-  restorePillEl.classList.remove("is-visible");
-  drawerToggleBtn.classList.add("is-open");
+restorePillEl?.addEventListener("click", () => {
+  drawerEl?.classList.remove("is-hidden-permanently", "is-closed");
+  restorePillEl?.classList.remove("is-visible");
+  drawerToggleBtn?.classList.add("is-open");
 });
-pauseBtn.addEventListener("click", () => {
+pauseBtn?.addEventListener("click", () => {
   isPaused = !isPaused;
   pauseBtn.classList.toggle("is-paused", isPaused);
+  if (labSocket?.readyState === WebSocket.OPEN) {
+    labSocket.send(JSON.stringify({ type: "SET_PAUSED", paused: isPaused }));
+  }
   updateHud();
   if (!isPaused) processQueue();
 });
-hudToggleBtn.addEventListener("click", () => {
+hudToggleBtn?.addEventListener("click", () => {
   document.body.classList.toggle("hud-hidden");
 });
-applyHandleBtn.addEventListener("click", () => {
-  const raw = handleInputEl.value.trim();
-  const handle = raw ? (raw.startsWith("@") ? raw : `@${raw}`) : "";
-  statusLineEl.textContent = handle ? `Conectado em ${handle}` : "Aguardando @ da live";
-  statusLineEl.classList.toggle("is-ok", Boolean(handle));
+applyHandleBtn?.addEventListener("click", () => {
+  const raw = (handleInputEl?.value || "").trim().replace(/^@+/, "");
+  const handle = raw ? `@${raw}` : "";
+  if (statusLineEl) {
+    statusLineEl.textContent = handle ? `Conectando em ${handle}` : "Aguardando @ da live";
+    statusLineEl.classList.toggle("is-ok", Boolean(handle));
+  }
+  if (raw && labSocket?.readyState === WebSocket.OPEN) {
+    labSocket.send(JSON.stringify({ type: "SET_TARGET_USER", username: raw }));
+  }
 });
-testPrintBtn.addEventListener("click", () => {
-  const handle = handleInputEl.value.trim() || "@teste";
-  queue.push(handle.startsWith("@") ? handle : `@${handle}`);
+testPrintBtn?.addEventListener("click", () => {
+  const raw = (handleInputEl?.value || "").trim() || "@teste";
+  const handle = raw.startsWith("@") ? raw : `@${raw}`;
+  queue.push({ handle, avatarImg: null, tier: "vip", badge: "👑" });
   updateHud();
   processQueue();
 });
-clearQueueBtn.addEventListener("click", () => {
+clearQueueBtn?.addEventListener("click", () => {
   queue.length = 0;
+  if (labSocket?.readyState === WebSocket.OPEN) {
+    labSocket.send(JSON.stringify({ type: "CLEAR_QUEUE" }));
+  }
   updateHud();
 });
 
 updateHud();
+connectLabServer();
 
 const clock = new THREE.Clock();
 function animate() {
