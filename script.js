@@ -546,7 +546,7 @@ const lineGlowLight = new THREE.PointLight(0xfde68a, 9.5, 9.5, 1.55);
 lineGlowLight.position.set(-0.25, 3.7, -1.3);
 scene.add(lineGlowLight);
 
-// --- CHÃO + PAREDE + JANELA NORMAL ---
+// --- CHÃO + PAREDE + JANELA ---
 const floorCanvas = document.createElement("canvas");
 floorCanvas.width = floorCanvas.height = 512;
 const fCtx = floorCanvas.getContext("2d");
@@ -593,40 +593,41 @@ const baseboard = new THREE.Mesh(
 baseboard.position.set(0, 0.18, -6.62);
 scene.add(baseboard);
 
+// Janela elevada sem sobrepor o varal
 const windowGroup = new THREE.Group();
-windowGroup.position.set(-0.25, 6.2, -6.62);
+windowGroup.position.set(-0.25, 7.55, -6.62);
 scene.add(windowGroup);
 
-const winFrame = new THREE.Mesh(new THREE.BoxGeometry(4.85, 2.55, 0.14), makeToonMat(0x1f222b));
+const winFrame = new THREE.Mesh(new THREE.BoxGeometry(4.85, 2.2, 0.14), makeToonMat(0x1f222b));
 windowGroup.add(winFrame);
 
 const winSill = new THREE.Mesh(new THREE.BoxGeometry(5.15, 0.14, 0.34), makeToonMat(0x2b303a));
-winSill.position.set(0, -1.32, 0.1);
+winSill.position.set(0, -1.14, 0.1);
 windowGroup.add(winSill);
 
 const winCity = new THREE.Mesh(
-  new THREE.PlaneGeometry(4.58, 2.28),
+  new THREE.PlaneGeometry(4.58, 1.94),
   new THREE.MeshBasicMaterial({ map: createWindowCityTexture() })
 );
 winCity.position.z = 0.08;
 windowGroup.add(winCity);
 
 const rainGeo = new THREE.BufferGeometry();
-const rainCount = 85;
+const rainCount = 48;
 const rainPositions = new Float32Array(rainCount * 3);
 for (let i = 0; i < rainCount; i++) {
   rainPositions[i * 3] = (Math.random() - 0.5) * 4.4;
-  rainPositions[i * 3 + 1] = (Math.random() - 0.5) * 2.05;
+  rainPositions[i * 3 + 1] = (Math.random() - 0.5) * 1.7;
   rainPositions[i * 3 + 2] = 0.11;
 }
 rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3));
 const rainLines = new THREE.Points(
   rainGeo,
-  new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.04, transparent: true, opacity: 0.42 })
+  new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.022, transparent: true, opacity: 0.28 })
 );
 windowGroup.add(rainLines);
 
-const winBarV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.3, 0.05), makeToonMat(0x1f222b));
+const winBarV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.96, 0.05), makeToonMat(0x1f222b));
 winBarV.position.z = 0.12;
 windowGroup.add(winBarV);
 
@@ -988,7 +989,7 @@ const wireMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
 const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
 const haloMat = new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.18 });
 
-[0.76, -1.16].forEach((yBase, rowIdx) => {
+[0.86, -1.26].forEach((yBase, rowIdx) => {
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-2.85, yBase, 0),
     new THREE.Vector3(-1.4, yBase - 0.15, 0.07),
@@ -1095,7 +1096,7 @@ function drawOled(statusText, queueCount, pulse = 0) {
   oledCtx.fillStyle = "#94a3b8";
   oledCtx.font = "700 22px monospace";
   oledCtx.textAlign = "left";
-  oledCtx.fillText("LIVE-PRINTER v4.1", 80, 60);
+  oledCtx.fillText("LIVE-PRINTER v4.2", 80, 60);
 
   oledCtx.fillStyle = "#e0f2fe";
   oledCtx.font = "800 46px sans-serif";
@@ -1170,7 +1171,7 @@ function spawnVipBurst(origin) {
 // --- CÂMERA, PRESETS E ENQUADRAMENTO ---
 const heroBounds = new THREE.Box3(
   new THREE.Vector3(-4.2, 0.5, -3.2),
-  new THREE.Vector3(4.2, 6.0, 1.2)
+  new THREE.Vector3(4.2, 6.2, 1.2)
 );
 const heroCenter = new THREE.Vector3();
 const heroSize = new THREE.Vector3();
@@ -1250,7 +1251,7 @@ function applyResponsiveCamera(force = false) {
   const distH = (heroSize.x * 0.5 * padding) / Math.tan(hFov / 2);
   const distance = THREE.MathUtils.clamp(Math.max(distV, distH) + heroSize.z * 0.3, 6.0, 26.0);
 
-  const targetY = isPortrait ? heroCenter.y + 0.14 : heroCenter.y - 0.15;
+  const targetY = isPortrait ? heroCenter.y + 0.14 : heroCenter.y - 0.12;
   controls.target.set(heroCenter.x - 0.25, targetY, -1.35);
   baseCamPos.set(
     heroCenter.x - 0.12,
@@ -1291,14 +1292,14 @@ let latestBadgeMesh = null;
 
 function enqueuePhoto(item) {
   const cleanHandle = (item.handle || "@viewer").toLowerCase();
-  const isDuplicateRecent = recentHandles.slice(-2).includes(cleanHandle);
+  const isDuplicateRecent = recentHandles.slice(-4).includes(cleanHandle);
   if (isDuplicateRecent && queue.length > 0) {
     queue.push(item);
   } else {
     queue.unshift(item);
   }
   recentHandles.push(cleanHandle);
-  if (recentHandles.length > 12) recentHandles.shift();
+  if (recentHandles.length > 16) recentHandles.shift();
 }
 
 function loadAvatarImage(dataUrl) {
@@ -1356,20 +1357,20 @@ function makePhotoTexture(item, revealProgress = 1) {
   }
 
   ctx.fillStyle = "#18181b";
-  ctx.fillRect(16, 16, 288, 272);
+  ctx.fillRect(16, 16, 288, 266);
 
   if (avatarImg) {
-    ctx.drawImage(avatarImg, 16, 16, 288, 272);
+    ctx.drawImage(avatarImg, 16, 16, 288, 266);
   } else {
     ctx.fillStyle = tier === "vip" ? "#f59e0b" : "#38bdf8";
     ctx.font = "800 44px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("LIVE", 160, 168);
+    ctx.fillText("LIVE", 160, 162);
   }
 
   if (revealProgress < 1) {
     ctx.fillStyle = `rgba(226, 232, 240, ${(1 - revealProgress) * 0.72})`;
-    ctx.fillRect(16, 16, 288, 272);
+    ctx.fillRect(16, 16, 288, 266);
   }
 
   if (badge) {
@@ -1387,15 +1388,15 @@ function makePhotoTexture(item, revealProgress = 1) {
 
   ctx.fillStyle = "#0f172a";
   ctx.beginPath();
-  ctx.roundRect(14, 300, 292, 92, 14);
+  ctx.roundRect(14, 294, 292, 98, 14);
   ctx.fill();
 
   ctx.fillStyle = tier === "vip" ? "#fde68a" : "#ffffff";
-  const fontSize = label.length <= 9 ? 46 : label.length <= 12 ? 38 : 32;
+  const fontSize = label.length <= 9 ? 40 : label.length <= 12 ? 34 : 29;
   ctx.font = `900 ${fontSize}px sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, 160, 347);
+  ctx.fillText(label, 160, 344);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1409,7 +1410,7 @@ function getSlotPosition(slotIndex) {
   const startX = -2.16;
   return new THREE.Vector3(
     startX + col * spreadX,
-    row === 0 ? 5.02 : 3.36,
+    row === 0 ? 5.14 : 3.32,
     row === 0 ? -1.94 : -1.78
   );
 }
@@ -1699,11 +1700,11 @@ function animate() {
     statusLedMat.color.setHex(isPaused ? 0xef4444 : 0x4ade80);
   }
 
-  // Chuva na janela
+  // Chuva discreta na janela
   const posAttr = rainGeo.getAttribute("position");
   for (let i = 0; i < rainCount; i++) {
-    let y = posAttr.getY(i) - 0.045;
-    if (y < -1.02) y = 1.02;
+    let y = posAttr.getY(i) - 0.032;
+    if (y < -0.85) y = 0.85;
     posAttr.setY(i, y);
   }
   posAttr.needsUpdate = true;
