@@ -88,7 +88,7 @@ function makeExtrude(w, d, h, r, bevel, mat, outline = true) {
   return mesh;
 }
 
-// --- TEXTURAS PROCEDURAIS (MADEIRA + PAREDE ESCRITÓRIO + MONITOR) ---
+// --- TEXTURAS PROCEDURAIS (MADEIRA + PAREDE ESCRITÓRIO + QUADRO + MONITOR) ---
 function createWoodTexture() {
   const c = document.createElement("canvas");
   c.width = 1024;
@@ -149,6 +149,30 @@ function createOfficeWallTexture() {
   return tex;
 }
 
+function createArtTexture() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 320;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#e6e0d4";
+  ctx.fillRect(0, 0, 512, 320);
+
+  ctx.fillStyle = "#2c4a70";
+  ctx.fillRect(36, 44, 190, 232);
+
+  ctx.fillStyle = "#c08457";
+  ctx.beginPath();
+  ctx.arc(348, 160, 88, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#22252b";
+  ctx.fillRect(150, 200, 260, 18);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createMonitorTexture() {
   const c = document.createElement("canvas");
   c.width = 512;
@@ -157,13 +181,13 @@ function createMonitorTexture() {
   ctx.fillStyle = "#18212f";
   ctx.fillRect(0, 0, 512, 320);
 
-  ctx.fillStyle = "rgba(255,255,255,0.1)";
-  ctx.fillRect(18, 16, 476, 34);
-  ctx.fillStyle = "#94a3b8";
+  ctx.fillStyle = "rgba(255,255,255,0.12)";
+  ctx.fillRect(18, 16, 476, 36);
+  ctx.fillStyle = "#e2e8f0";
   ctx.font = "700 18px sans-serif";
-  ctx.fillText("LIVE STUDIO MONITOR", 32, 39);
+  ctx.fillText("LIVE STUDIO MONITOR", 32, 40);
 
-  ctx.fillStyle = "rgba(255,255,255,0.06)";
+  ctx.fillStyle = "rgba(255,255,255,0.07)";
   ctx.fillRect(26, 70, 290, 180);
   ctx.strokeStyle = "#60a5fa";
   ctx.lineWidth = 4;
@@ -175,14 +199,17 @@ function createMonitorTexture() {
   ctx.lineTo(302, 140);
   ctx.stroke();
 
-  ctx.fillStyle = "rgba(255,255,255,0.06)";
+  ctx.fillStyle = "rgba(255,255,255,0.08)";
   ctx.fillRect(334, 70, 152, 180);
   ctx.fillStyle = "#f8fafc";
-  ctx.font = "800 24px sans-serif";
-  ctx.fillText("LIVE", 358, 118);
+  ctx.font = "800 26px sans-serif";
+  ctx.fillText("LIVE", 358, 120);
   ctx.fillStyle = "#4ade80";
-  ctx.font = "700 18px monospace";
-  ctx.fillText("SYNC OK", 358, 156);
+  ctx.font = "800 22px monospace";
+  ctx.fillText("SYNC OK", 354, 164);
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "700 16px monospace";
+  ctx.fillText("QUEUE READY", 354, 202);
 
   ctx.fillStyle = "#0f172a";
   ctx.fillRect(0, 276, 512, 44);
@@ -283,14 +310,14 @@ baseboard.position.set(0, 0.18, -6.62);
 scene.add(baseboard);
 
 const frameMat = makeToonMat(0x2b2724);
-const artFrame = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.25, 0.09), frameMat);
+const artFrame = new THREE.Mesh(new THREE.BoxGeometry(1.95, 1.32, 0.09), frameMat);
 artFrame.position.set(-5.35, 4.75, -6.55);
 addOutline(artFrame, 1.03);
 scene.add(artFrame);
 
 const artCanvas = new THREE.Mesh(
-  new THREE.PlaneGeometry(1.62, 1.02),
-  new THREE.MeshBasicMaterial({ color: 0xcbd5e1 })
+  new THREE.PlaneGeometry(1.72, 1.08),
+  new THREE.MeshBasicMaterial({ map: createArtTexture() })
 );
 artCanvas.position.set(-5.35, 4.75, -6.49);
 scene.add(artCanvas);
@@ -494,39 +521,41 @@ scene.add(lineGroup);
 
 const poleMat = makeToonMat(0x2d323b);
 
-[-2.25, 2.25].forEach((x) => {
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 4.15, 14), poleMat);
-  pole.position.set(x, -0.92, 0);
+[-2.35, 2.35].forEach((x) => {
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 4.35, 14), poleMat);
+  pole.position.set(x, -1.02, 0);
   pole.castShadow = true;
   addOutline(pole, 1.08);
   lineGroup.add(pole);
 
   const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), brassMat);
-  cap.position.set(x, 1.15, 0);
+  cap.position.set(x, 1.2, 0);
   lineGroup.add(cap);
 
   const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.14, 14), brassMat);
-  foot.position.set(x, -2.98, 0);
+  foot.position.set(x, -3.12, 0);
   lineGroup.add(foot);
 });
 
 const wireMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
 const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
 
-[0.58, -0.82].forEach((yBase, rowIdx) => {
+[0.72, -1.18].forEach((yBase, rowIdx) => {
   const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-2.25, yBase, 0),
-    new THREE.Vector3(-1.1, yBase - 0.18, 0.06),
-    new THREE.Vector3(0, yBase - 0.24, 0.08),
-    new THREE.Vector3(1.1, yBase - 0.18, 0.06),
-    new THREE.Vector3(2.25, yBase, 0)
+    new THREE.Vector3(-2.35, yBase, 0),
+    new THREE.Vector3(-1.15, yBase - 0.16, 0.06),
+    new THREE.Vector3(0, yBase - 0.22, 0.08),
+    new THREE.Vector3(1.15, yBase - 0.16, 0.06),
+    new THREE.Vector3(2.35, yBase, 0)
   ]);
   lineGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.018, 8, false), wireMat));
-  for (let i = 1; i <= 6; i++) {
-    const pt = curve.getPoint(i / 7);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 12), bulbMat);
-    bulb.position.set(pt.x, pt.y - 0.09, pt.z + (rowIdx ? 0.02 : 0));
-    lineGroup.add(bulb);
+  if (rowIdx === 1) {
+    for (let i = 1; i <= 6; i++) {
+      const pt = curve.getPoint(i / 7);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 12), bulbMat);
+      bulb.position.set(pt.x, pt.y - 0.1, pt.z + 0.03);
+      lineGroup.add(bulb);
+    }
   }
 });
 
@@ -700,7 +729,7 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", handleViewportChange);
 }
 
-// --- FILA, IMPRESSÃO E VARAL (COM AVATAR, TIER E BADGE) ---
+// --- FILA, IMPRESSÃO E VARAL (8 SLOTS MAIORES) ---
 const queue = [];
 const hungPhotos = [];
 const avatarImgCache = new Map();
@@ -745,49 +774,50 @@ function makePhotoTexture(item) {
   const badge = typeof item === "object" ? item?.badge || "" : "";
 
   const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 310;
+  c.width = 320;
+  c.height = 390;
   const ctx = c.getContext("2d");
 
-  // Moldura Polaroid com destaque para VIP / Rose
   ctx.fillStyle = tier === "vip" ? "#fef3c7" : tier === "rose" ? "#ffe4e6" : "#f8fafc";
-  ctx.fillRect(0, 0, 256, 310);
+  ctx.fillRect(0, 0, 320, 390);
 
   if (tier === "vip") {
     ctx.strokeStyle = "#f59e0b";
-    ctx.lineWidth = 10;
-    ctx.strokeRect(5, 5, 246, 300);
+    ctx.lineWidth = 12;
+    ctx.strokeRect(6, 6, 308, 378);
   } else if (tier === "rose") {
     ctx.strokeStyle = "#f43f5e";
-    ctx.lineWidth = 8;
-    ctx.strokeRect(4, 4, 248, 302);
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, 310, 380);
   }
 
-  // Área da foto
   ctx.fillStyle = "#18181b";
-  ctx.fillRect(16, 16, 224, 206);
+  ctx.fillRect(18, 18, 284, 268);
 
   if (avatarImg) {
-    ctx.drawImage(avatarImg, 16, 16, 224, 206);
+    ctx.drawImage(avatarImg, 18, 18, 284, 268);
   } else {
     ctx.fillStyle = tier === "vip" ? "#f59e0b" : "#38bdf8";
-    ctx.font = "800 34px sans-serif";
+    ctx.font = "800 42px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("LIVE", 128, 130);
+    ctx.fillText("LIVE", 160, 165);
   }
 
   if (badge) {
-    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
-    ctx.fillRect(184, 22, 48, 44);
-    ctx.font = "28px sans-serif";
+    ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+    ctx.beginPath();
+    ctx.roundRect(242, 24, 54, 48, 10);
+    ctx.fill();
+    ctx.font = "30px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(badge, 208, 54);
+    ctx.fillText(badge, 269, 58);
   }
 
+  const label = handle.length > 16 ? `${handle.slice(0, 15)}…` : handle;
   ctx.fillStyle = "#0f172a";
-  ctx.font = "700 22px sans-serif";
+  ctx.font = label.length > 12 ? "800 28px sans-serif" : "800 34px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(handle.slice(0, 18), 128, 268);
+  ctx.fillText(label, 160, 344);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -797,19 +827,24 @@ function makePhotoTexture(item) {
 function spawnPhotoOnLine(item) {
   const tex = makePhotoTexture(item);
   const card = new THREE.Mesh(
-    new THREE.BoxGeometry(0.66, 0.8, 0.03),
+    new THREE.BoxGeometry(1.08, 1.3, 0.034),
     new THREE.MeshBasicMaterial({ map: tex })
   );
-  addOutline(card, 1.04);
+  addOutline(card, 1.024);
 
-  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.08), brassMat);
-  clip.position.set(0, 0.43, 0.01);
+  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.09), brassMat);
+  clip.position.set(0, 0.7, 0.015);
   card.add(clip);
 
-  const slotIndex = hungPhotos.length % 10;
-  const row = slotIndex < 5 ? 0 : 1;
-  const col = slotIndex % 5;
-  card.position.set(-1.95 + col * 0.85, row === 0 ? 5.15 : 3.72, -2.18);
+  const slotIndex = hungPhotos.length % 8;
+  const row = slotIndex < 4 ? 0 : 1;
+  const col = slotIndex % 4;
+
+  const x = -2.18 + col * 1.28;
+  const y = row === 0 ? 5.02 : 3.12;
+  const z = row === 0 ? -1.96 : -1.92;
+
+  card.position.set(x, y, z);
   scene.add(card);
 
   const old = hungPhotos.find((p) => p.slotIndex === slotIndex);
@@ -833,18 +868,18 @@ function processQueue() {
   setTimeout(() => flashEl?.classList.remove("active"), 130);
 
   const sheet = new THREE.Mesh(
-    new THREE.BoxGeometry(0.66, 0.8, 0.025),
+    new THREE.BoxGeometry(1.08, 1.3, 0.028),
     new THREE.MeshBasicMaterial({ map: makePhotoTexture(item) })
   );
-  sheet.position.set(-0.27, DESK_TOP_Y + 1.15, -0.45);
+  sheet.position.set(-0.27, DESK_TOP_Y + 1.22, -0.35);
   scene.add(sheet);
 
   const start = performance.now();
   const duration = 850;
   function step(now) {
     const t = Math.min((now - start) / duration, 1);
-    sheet.position.y = DESK_TOP_Y + 1.15 + t * 0.72;
-    sheet.position.z = -0.45 + t * 0.62;
+    sheet.position.y = DESK_TOP_Y + 1.22 + t * 0.65;
+    sheet.position.z = -0.35 + t * 0.72;
     if (t < 1) {
       requestAnimationFrame(step);
     } else {
@@ -902,7 +937,6 @@ function connectLabServer() {
   });
 }
 
-// Gatilho rápido no console para simular fila real pelo servidor
 window.__labEmit = (kind = "gift", username = "wzkgg") => {
   if (labSocket?.readyState === WebSocket.OPEN) {
     labSocket.send(JSON.stringify({ type: "LAB_SIMULATE", kind, username }));
