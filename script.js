@@ -521,7 +521,7 @@ scene.add(lineGroup);
 
 const poleMat = makeToonMat(0x2d323b);
 
-[-2.35, 2.35].forEach((x) => {
+[-2.55, 2.55].forEach((x) => {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 4.35, 14), poleMat);
   pole.position.set(x, -1.02, 0);
   pole.castShadow = true;
@@ -540,20 +540,20 @@ const poleMat = makeToonMat(0x2d323b);
 const wireMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
 const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
 
-[0.72, -1.18].forEach((yBase, rowIdx) => {
+[0.72, -1.06].forEach((yBase, rowIdx) => {
   const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-2.35, yBase, 0),
-    new THREE.Vector3(-1.15, yBase - 0.16, 0.06),
-    new THREE.Vector3(0, yBase - 0.22, 0.08),
-    new THREE.Vector3(1.15, yBase - 0.16, 0.06),
-    new THREE.Vector3(2.35, yBase, 0)
+    new THREE.Vector3(-2.55, yBase, 0),
+    new THREE.Vector3(-1.25, yBase - 0.14, 0.06),
+    new THREE.Vector3(0, yBase - 0.2, 0.08),
+    new THREE.Vector3(1.25, yBase - 0.14, 0.06),
+    new THREE.Vector3(2.55, yBase, 0)
   ]);
   lineGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.018, 8, false), wireMat));
   if (rowIdx === 1) {
     for (let i = 1; i <= 6; i++) {
       const pt = curve.getPoint(i / 7);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 12), bulbMat);
-      bulb.position.set(pt.x, pt.y - 0.1, pt.z + 0.03);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 12), bulbMat);
+      bulb.position.set(pt.x, pt.y - 0.11, pt.z + 0.03);
       lineGroup.add(bulb);
     }
   }
@@ -729,10 +729,11 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", handleViewportChange);
 }
 
-// --- FILA, IMPRESSÃO E VARAL (8 SLOTS MAIORES) ---
+// --- FILA, IMPRESSÃO E VARAL (FILA CIRCULAR REAL) ---
 const queue = [];
 const hungPhotos = [];
 const avatarImgCache = new Map();
+let nextSlotIndex = 0;
 let isPaused = false;
 let isPrinting = false;
 let totalPrinted = 0;
@@ -827,32 +828,42 @@ function makePhotoTexture(item) {
 function spawnPhotoOnLine(item) {
   const tex = makePhotoTexture(item);
   const card = new THREE.Mesh(
-    new THREE.BoxGeometry(1.08, 1.3, 0.034),
+    new THREE.BoxGeometry(0.86, 1.04, 0.032),
     new THREE.MeshBasicMaterial({ map: tex })
   );
-  addOutline(card, 1.024);
+  addOutline(card, 1.022);
 
-  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.09), brassMat);
-  clip.position.set(0, 0.7, 0.015);
+  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 0.09), brassMat);
+  clip.position.set(0, 0.56, 0.015);
   card.add(clip);
 
-  const slotIndex = hungPhotos.length % 8;
+  const slotIndex = nextSlotIndex;
+  nextSlotIndex = (nextSlotIndex + 1) % 8;
+
+  const existingIdx = hungPhotos.findIndex((p) => p.slotIndex === slotIndex);
+  if (existingIdx !== -1) {
+    const old = hungPhotos[existingIdx];
+    scene.remove(old.mesh);
+    old.mesh.material?.map?.dispose();
+    old.mesh.material?.dispose();
+    hungPhotos.splice(existingIdx, 1);
+  }
+
   const row = slotIndex < 4 ? 0 : 1;
   const col = slotIndex % 4;
 
-  const x = -2.18 + col * 1.28;
-  const y = row === 0 ? 5.02 : 3.12;
-  const z = row === 0 ? -1.96 : -1.92;
+  const x = -1.78 + col * 1.18;
+  const y = row === 0 ? 4.92 : 3.22;
+  const z = row === 0 ? -1.92 : -1.88;
 
   card.position.set(x, y, z);
   scene.add(card);
 
-  const old = hungPhotos.find((p) => p.slotIndex === slotIndex);
-  if (old) {
-    scene.remove(old.mesh);
-    hungPhotos.splice(hungPhotos.indexOf(old), 1);
-  }
-  hungPhotos.push({ mesh: card, slotIndex, phase: Math.random() * Math.PI * 2 });
+  hungPhotos.push({
+    mesh: card,
+    slotIndex,
+    phase: Math.random() * Math.PI * 2
+  });
 }
 
 function processQueue() {
@@ -868,7 +879,7 @@ function processQueue() {
   setTimeout(() => flashEl?.classList.remove("active"), 130);
 
   const sheet = new THREE.Mesh(
-    new THREE.BoxGeometry(1.08, 1.3, 0.028),
+    new THREE.BoxGeometry(0.86, 1.04, 0.028),
     new THREE.MeshBasicMaterial({ map: makePhotoTexture(item) })
   );
   sheet.position.set(-0.27, DESK_TOP_Y + 1.22, -0.35);
@@ -984,13 +995,16 @@ applyHandleBtn?.addEventListener("click", () => {
     labSocket.send(JSON.stringify({ type: "SET_TARGET_USER", username: raw }));
   }
 });
+
+let testCounter = 1;
 testPrintBtn?.addEventListener("click", () => {
-  const raw = (handleInputEl?.value || "").trim() || "@teste";
-  const handle = raw.startsWith("@") ? raw : `@${raw}`;
+  const raw = (handleInputEl?.value || "").trim();
+  const handle = raw ? (raw.startsWith("@") ? raw : `@${raw}`) : `@teste_${testCounter++}`;
   queue.push({ handle, avatarImg: null, tier: "vip", badge: "👑" });
   updateHud();
   processQueue();
 });
+
 clearQueueBtn?.addEventListener("click", () => {
   queue.length = 0;
   if (labSocket?.readyState === WebSocket.OPEN) {
