@@ -108,7 +108,7 @@ const ambientAudio = (() => {
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.3);
 
       osc.connect(gain);
-      gain.connect(masterGain);
+      osc.connect(masterGain);
 
       osc.start(t0);
       osc.stop(t0 + 2.35);
@@ -487,7 +487,7 @@ controls.minDistance = 4.5;
 controls.maxDistance = 22.0;
 controls.maxPolarAngle = Math.PI * 0.51;
 
-// --- LUZES (CONTRASTE TRISTE/NOCTURNO + QUENTE NO CANDeeiro) ---
+// --- LUZES ---
 scene.add(new THREE.HemisphereLight(0xdbeafe, 0x2a2528, 1.05));
 
 const keyLight = new THREE.DirectionalLight(0xfff1dc, 1.75);
@@ -647,10 +647,11 @@ deskMat.position.set(-0.1, DESK_TOP_Y + 0.014, -0.68);
 deskMat.receiveShadow = true;
 deskGroup.add(deskMat);
 
-// --- SETUP DE PC ---
+// --- SETUP DE PC (AFASTADO PARA NÃO ATRAPALHAR AS FOTOS) ---
 const pcGroup = new THREE.Group();
-pcGroup.position.set(2.95, DESK_TOP_Y + 0.025, -1.25);
-pcGroup.rotation.y = -0.32;
+pcGroup.position.set(3.45, DESK_TOP_Y + 0.025, -1.48);
+pcGroup.rotation.y = -0.22;
+pcGroup.scale.setScalar(0.92);
 deskGroup.add(pcGroup);
 
 const standFoot = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 0.42), darkMat);
@@ -664,7 +665,7 @@ pcGroup.add(standNeck);
 const monitorBody = new THREE.Mesh(new THREE.BoxGeometry(1.88, 1.12, 0.09), darkMat);
 monitorBody.position.set(0, 1.04, 0.04);
 monitorBody.castShadow = true;
-addOutline(monitorBody, 1.03);
+addOutline(monitorBody, 1.025);
 pcGroup.add(monitorBody);
 
 const monitorScreen = new THREE.Mesh(
@@ -677,7 +678,7 @@ pcGroup.add(monitorScreen);
 const tower = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.24, 1.12), makeToonMat(0x282c36));
 tower.position.set(1.38, 0.62, -0.06);
 tower.castShadow = true;
-addOutline(tower, 1.03);
+addOutline(tower, 1.025);
 pcGroup.add(tower);
 
 const towerLedStrip = new THREE.Mesh(
@@ -694,31 +695,30 @@ const powerLed = new THREE.Mesh(
 powerLed.position.set(1.1, 1.02, 0.51);
 pcGroup.add(powerLed);
 
-// Stand de auscultadores ao lado do monitor
 const headsetStand = new THREE.Group();
 headsetStand.position.set(-1.26, 0, 0.24);
 pcGroup.add(headsetStand);
 
-const hsBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.05, 14), darkMat);
+const hsBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.05, 24), darkMat);
 hsBase.position.y = 0.025;
 headsetStand.add(hsBase);
 
-const hsPost = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.68, 10), metalMat);
+const hsPost = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.68, 16), metalMat);
 hsPost.position.y = 0.36;
 headsetStand.add(hsPost);
 
-const hsArch = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.035, 10, 20, Math.PI), darkMat);
+const hsArch = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.035, 14, 28, Math.PI), darkMat);
 hsArch.position.set(0, 0.68, 0);
 headsetStand.add(hsArch);
 
 const keyboard = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.05, 0.36), darkMat);
 keyboard.position.set(-0.05, 0.035, 0.78);
-addOutline(keyboard, 1.04);
+addOutline(keyboard, 1.03);
 pcGroup.add(keyboard);
 
 const mouse = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.28), darkMat);
 mouse.position.set(0.76, 0.04, 0.8);
-addOutline(mouse, 1.05);
+addOutline(mouse, 1.04);
 pcGroup.add(mouse);
 
 // --- PROPS ---
@@ -726,17 +726,17 @@ const mugGroup = new THREE.Group();
 mugGroup.position.set(-2.55, DESK_TOP_Y + 0.025, -0.35);
 deskGroup.add(mugGroup);
 
-const mugBody = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.42, 16), makeToonMat(0xf4f1ea));
+const mugBody = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.42, 24), makeToonMat(0xf4f1ea));
 mugBody.position.y = 0.21;
 mugBody.castShadow = true;
-addOutline(mugBody, 1.05);
+addOutline(mugBody, 1.03);
 mugGroup.add(mugBody);
 
-const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 14), new THREE.MeshBasicMaterial({ color: 0x3b2314 }));
+const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 20), new THREE.MeshBasicMaterial({ color: 0x3b2314 }));
 coffee.position.y = 0.415;
 mugGroup.add(coffee);
 
-const handle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.032, 8, 16, Math.PI), makeToonMat(0xf4f1ea));
+const handle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.032, 12, 24, Math.PI), makeToonMat(0xf4f1ea));
 handle.rotation.z = -Math.PI / 2;
 handle.position.set(0.21, 0.22, 0);
 mugGroup.add(handle);
@@ -744,7 +744,7 @@ mugGroup.add(handle);
 const steamPuffs = [];
 for (let i = 0; i < 3; i++) {
   const puff = new THREE.Mesh(
-    new THREE.SphereGeometry(0.055 + i * 0.015, 10, 10),
+    new THREE.SphereGeometry(0.055 + i * 0.015, 14, 14),
     new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.16 })
   );
   puff.position.set(0, 0.55 + i * 0.18, 0);
@@ -752,10 +752,10 @@ for (let i = 0; i < 3; i++) {
   steamPuffs.push({ mesh: puff, phase: i * 1.4 });
 }
 
-const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.46, 14), darkMat);
+const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.46, 20), darkMat);
 holder.position.set(-3.18, DESK_TOP_Y + 0.255, -1.05);
 holder.castShadow = true;
-addOutline(holder, 1.05);
+addOutline(holder, 1.03);
 deskGroup.add(holder);
 
 [
@@ -763,7 +763,7 @@ deskGroup.add(holder);
   [0.05, -0.03, 0.32, 0xef4444],
   [0.0, 0.07, 0.38, 0xf59e0b]
 ].forEach(([dx, dz, tilt, hex]) => {
-  const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.65, 8), new THREE.MeshBasicMaterial({ color: hex }));
+  const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.65, 12), new THREE.MeshBasicMaterial({ color: hex }));
   pen.position.set(-3.18 + dx, DESK_TOP_Y + 0.47, -1.05 + dz);
   pen.rotation.z = tilt;
   deskGroup.add(pen);
@@ -783,25 +783,44 @@ paperStack.castShadow = true;
 addOutline(paperStack, 1.02);
 deskGroup.add(paperStack);
 
+// --- LUMINÁRIA SUAVIZADA (SEM ASPECTO DE PIXEL) ---
 const lampGroup = new THREE.Group();
 lampGroup.position.set(-3.65, DESK_TOP_Y + 0.025, -1.9);
 deskGroup.add(lampGroup);
 
-const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.09, 16), darkMat);
+const lampMatSmooth = new THREE.MeshStandardMaterial({
+  color: 0x2a2e37,
+  roughness: 0.45,
+  metalness: 0.35
+});
+
+const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.09, 32), lampMatSmooth);
 lampBase.position.y = 0.045;
-addOutline(lampBase, 1.04);
+lampBase.castShadow = true;
 lampGroup.add(lampBase);
 
-const lampArm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.45, 10), metalMat);
+const lampArm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 1.45, 20), metalMat);
 lampArm1.position.set(0.18, 0.72, 0.08);
 lampArm1.rotation.z = -0.25;
+lampArm1.castShadow = true;
 lampGroup.add(lampArm1);
 
-const lampHead = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.34, 16), darkMat);
+const lampJoint = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 20), lampMatSmooth);
+lampJoint.position.set(0.36, 1.42, 0.22);
+lampGroup.add(lampJoint);
+
+const lampHead = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.34, 32, 1, false), lampMatSmooth);
 lampHead.position.set(0.58, 1.42, 0.35);
 lampHead.rotation.set(0.85, 0.3, -0.75);
-addOutline(lampHead, 1.05);
+lampHead.castShadow = true;
 lampGroup.add(lampHead);
+
+const lampBulb = new THREE.Mesh(
+  new THREE.SphereGeometry(0.11, 20, 20),
+  new THREE.MeshBasicMaterial({ color: 0xffdf9e })
+);
+lampBulb.position.set(0.71, 1.31, 0.44);
+lampGroup.add(lampBulb);
 
 // --- VARAL ---
 const lineGroup = new THREE.Group();
@@ -811,17 +830,17 @@ scene.add(lineGroup);
 const poleMat = makeToonMat(0x2d323b);
 
 [-2.85, 2.85].forEach((x) => {
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 4.45, 14), poleMat);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 4.45, 18), poleMat);
   pole.position.set(x, -1.02, 0);
   pole.castShadow = true;
-  addOutline(pole, 1.08);
+  addOutline(pole, 1.06);
   lineGroup.add(pole);
 
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), brassMat);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 18), brassMat);
   cap.position.set(x, 1.24, 0);
   lineGroup.add(cap);
 
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.14, 14), brassMat);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.14, 18), brassMat);
   foot.position.set(x, -3.18, 0);
   lineGroup.add(foot);
 });
@@ -842,11 +861,11 @@ const haloMat = new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true
   if (rowIdx === 1) {
     for (let i = 1; i <= 6; i++) {
       const pt = curve.getPoint(i / 7);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.066, 12, 12), bulbMat);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.066, 14, 14), bulbMat);
       bulb.position.set(pt.x, pt.y - 0.11, pt.z + 0.03);
       lineGroup.add(bulb);
 
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), haloMat);
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), haloMat);
       halo.position.copy(bulb.position);
       lineGroup.add(halo);
     }
@@ -891,7 +910,7 @@ printerGroup.add(tray);
   [1.22, 0xf59e0b]
 ].forEach(([x, hex]) => {
   const btn = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.06, 0.07, 0.07, 14),
+    new THREE.CylinderGeometry(0.06, 0.07, 0.07, 16),
     new THREE.MeshBasicMaterial({ color: hex })
   );
   btn.position.set(x, 1.1, 0.68);
