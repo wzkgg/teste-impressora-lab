@@ -345,7 +345,7 @@ const ambientAudio = (() => {
   return { playPrinterCycle };
 })();
 
-// --- AJUSTE DE LAYOUT DO HUD (EVITA CORTE DO CONTADOR E COLAGEM DO BOTÃO) ---
+// --- AJUSTE DE LAYOUT DO HUD ---
 function syncHudSpacing() {
   const isNarrow = window.innerWidth < 640;
   const barWidth = topControlsBar.getBoundingClientRect().width || 88;
@@ -996,7 +996,7 @@ paperStack.castShadow = true;
 addOutline(paperStack, 1.02);
 deskGroup.add(paperStack);
 
-// --- LUMINÁRIA CORRIGIDA ---
+// --- LUMINÁRIA ---
 const lampGroup = new THREE.Group();
 lampGroup.position.set(-3.65, DESK_TOP_Y + 0.025, -1.9);
 deskGroup.add(lampGroup);
@@ -1091,7 +1091,7 @@ const poleMat = makeToonMat(0x2d323b);
 
 const wireMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
 const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
-const haloMat = new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.18 });
+const haloMat = new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.14 });
 
 [0.92, -1.32].forEach((yBase, rowIdx) => {
   const curve = new THREE.CatmullRomCurve3([
@@ -1109,7 +1109,7 @@ const haloMat = new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true
       bulb.position.set(pt.x, pt.y - 0.11, pt.z + 0.03);
       lineGroup.add(bulb);
 
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), haloMat);
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), haloMat);
       halo.position.copy(bulb.position);
       lineGroup.add(halo);
     }
@@ -1200,7 +1200,7 @@ function drawOled(statusText, queueCount, pulse = 0) {
   oledCtx.fillStyle = "#94a3b8";
   oledCtx.font = "700 22px monospace";
   oledCtx.textAlign = "left";
-  oledCtx.fillText("LIVE-PRINTER v4.8", 80, 60);
+  oledCtx.fillText("LIVE-PRINTER v4.9", 80, 60);
 
   oledCtx.fillStyle = "#e0f2fe";
   oledCtx.font = "800 46px sans-serif";
@@ -1249,30 +1249,7 @@ const oledScreen = new THREE.Mesh(
 oledScreen.position.z = 0.055;
 oledGroup.add(oledScreen);
 
-// --- PARTÍCULAS DISCRETAS PARA VIP / GIFT ---
-const vipParticles = [];
-function spawnVipBurst(origin) {
-  const colors = [0xfde68a, 0xf59e0b, 0x38bdf8, 0xf43f5e];
-  for (let i = 0; i < 14; i++) {
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.08, 0.03),
-      new THREE.MeshBasicMaterial({ color: colors[i % colors.length], transparent: true, opacity: 1 })
-    );
-    mesh.position.copy(origin);
-    const angle = (i / 14) * Math.PI * 2;
-    const speed = 0.025 + Math.random() * 0.035;
-    scene.add(mesh);
-    vipParticles.push({
-      mesh,
-      vx: Math.cos(angle) * speed,
-      vy: 0.04 + Math.random() * 0.05,
-      vz: Math.sin(angle) * speed,
-      life: 1
-    });
-  }
-}
-
-// --- FILA, IMPRESSÃO RETA, REVELAÇÃO POLAROID E VARAL ---
+// --- FILA, IMPRESSÃO POLAROID E VARAL ---
 const MAX_QUEUE = 40;
 const queue = [];
 const hungPhotos = [];
@@ -1282,7 +1259,6 @@ let nextSlotIndex = 0;
 let isPaused = false;
 let isPrinting = false;
 let totalPrinted = 0;
-let latestBadgeMesh = null;
 let isPortraitMode = false;
 
 function enqueuePhoto(item) {
@@ -1333,71 +1309,58 @@ function updateHud() {
   drawOledSafe();
 }
 
+// --- POLAROID LIMPA (SEM BRILHO / SEM BADGE AMARELO) ---
 function makePhotoTexture(item, revealProgress = 1) {
   const handle = typeof item === "string" ? item : item?.handle || "@viewer";
   const avatarImg = typeof item === "object" ? item?.avatarImg : null;
-  const tier = typeof item === "object" ? item?.tier || "standard" : "standard";
-  const badge = typeof item === "object" ? item?.badge || "" : "";
 
   const c = document.createElement("canvas");
   c.width = 320;
   c.height = 410;
   const ctx = c.getContext("2d");
 
-  ctx.fillStyle = tier === "vip" ? "#fef3c7" : tier === "rose" ? "#ffe4e6" : "#f8fafc";
+  // Papel Polaroid fosco
+  ctx.fillStyle = "#f5f2eb";
   ctx.fillRect(0, 0, 320, 410);
 
-  if (tier === "vip") {
-    ctx.strokeStyle = "#f59e0b";
-    ctx.lineWidth = 12;
-    ctx.strokeRect(6, 6, 308, 398);
-  } else if (tier === "rose") {
-    ctx.strokeStyle = "#f43f5e";
-    ctx.lineWidth = 10;
-    ctx.strokeRect(5, 5, 310, 400);
-  }
+  // Sombra sutil da borda do papel
+  ctx.strokeStyle = "rgba(17, 18, 22, 0.14)";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, 316, 406);
 
-  ctx.fillStyle = "#18181b";
-  ctx.fillRect(16, 16, 288, 266);
+  // Área quadrada da foto
+  const padX = 22;
+  const padTop = 22;
+  const photoSize = 276;
+  ctx.fillStyle = "#1c1f26";
+  ctx.fillRect(padX, padTop, photoSize, photoSize);
 
   if (avatarImg) {
-    ctx.drawImage(avatarImg, 16, 16, 288, 266);
+    ctx.drawImage(avatarImg, padX, padTop, photoSize, photoSize);
   } else {
-    ctx.fillStyle = tier === "vip" ? "#f59e0b" : "#38bdf8";
-    ctx.font = "800 44px sans-serif";
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "700 38px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("LIVE", 160, 162);
+    ctx.textBaseline = "middle";
+    ctx.fillText("LIVE", padX + photoSize / 2, padTop + photoSize / 2);
   }
 
+  // Revelação fosca
   if (revealProgress < 1) {
-    ctx.fillStyle = `rgba(226, 232, 240, ${(1 - revealProgress) * 0.72})`;
-    ctx.fillRect(16, 16, 288, 266);
+    ctx.fillStyle = `rgba(245, 242, 235, ${(1 - revealProgress) * 0.78})`;
+    ctx.fillRect(padX, padTop, photoSize, photoSize);
   }
 
-  if (badge) {
-    ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
-    ctx.beginPath();
-    ctx.roundRect(244, 22, 52, 46, 10);
-    ctx.fill();
-    ctx.font = "28px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(badge, 270, 55);
-  }
-
+  // Faixa inferior larga com escrita limpa
   const rawLabel = handle.startsWith("@") ? handle : `@${handle}`;
   const label = rawLabel.length > 15 ? `${rawLabel.slice(0, 14)}…` : rawLabel;
 
-  ctx.fillStyle = "#0f172a";
-  ctx.beginPath();
-  ctx.roundRect(14, 294, 292, 98, 14);
-  ctx.fill();
-
-  ctx.fillStyle = tier === "vip" ? "#fde68a" : "#ffffff";
-  const fontSize = label.length <= 9 ? 40 : label.length <= 12 ? 34 : 29;
-  ctx.font = `900 ${fontSize}px sans-serif`;
+  ctx.fillStyle = "#1f232b";
+  const fontSize = label.length <= 9 ? 32 : label.length <= 12 ? 27 : 23;
+  ctx.font = `700 ${fontSize}px sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, 160, 344);
+  ctx.fillText(label, 160, 354);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1407,9 +1370,9 @@ function makePhotoTexture(item, revealProgress = 1) {
 function getSlotPosition(slotIndex) {
   const row = slotIndex < 4 ? 0 : 1;
   const col = slotIndex % 4;
-  // Compacta espaçamento horizontal em retrato para manter as 4 colunas entre os postes
-  const spreadX = isPortraitMode ? 1.06 : 1.44;
-  const startX = isPortraitMode ? -1.84 : -2.41;
+  // Centraliza as 4 fotos entre os postes no celular em pé
+  const spreadX = isPortraitMode ? 0.98 : 1.44;
+  const startX = isPortraitMode ? -1.47 : -2.41;
   const baseY = isPortraitMode ? 5.26 : 5.14;
   const rowStepY = isPortraitMode ? 1.78 : 1.9;
   return new THREE.Vector3(
@@ -1423,7 +1386,7 @@ function reflowHungPhotos() {
   for (const p of hungPhotos) {
     const pos = getSlotPosition(p.slotIndex);
     p.mesh.position.copy(pos);
-    p.mesh.scale.setScalar(isPortraitMode ? 1.02 : 1);
+    p.mesh.scale.setScalar(isPortraitMode ? 0.96 : 1);
   }
 }
 
@@ -1433,23 +1396,11 @@ function spawnPhotoOnLine(item, targetPos) {
     new THREE.BoxGeometry(0.84, 1.06, 0.032),
     new THREE.MeshBasicMaterial({ map: tex })
   );
-  addOutline(card, 1.022);
+  addOutline(card, 1.018);
 
   const clip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 0.09), brassMat);
   clip.position.set(0, 0.57, 0.015);
   card.add(clip);
-
-  if (latestBadgeMesh?.parent) {
-    latestBadgeMesh.parent.remove(latestBadgeMesh);
-  }
-  const topBadge = new THREE.Mesh(
-    new THREE.BoxGeometry(0.24, 0.12, 0.04),
-    new THREE.MeshBasicMaterial({ color: 0xf59e0b })
-  );
-  // Recuado para dentro da borda do cartão
-  topBadge.position.set(-0.24, -0.4, 0.03);
-  card.add(topBadge);
-  latestBadgeMesh = topBadge;
 
   const slotIndex = nextSlotIndex;
   nextSlotIndex = (nextSlotIndex + 1) % 8;
@@ -1465,13 +1416,9 @@ function spawnPhotoOnLine(item, targetPos) {
 
   const baseTilt = ((slotIndex % 3) - 1) * 0.025;
   card.position.copy(targetPos);
-  card.scale.setScalar(isPortraitMode ? 1.02 : 1);
+  card.scale.setScalar(isPortraitMode ? 0.96 : 1);
   card.rotation.z = baseTilt;
   scene.add(card);
-
-  if (item?.tier === "vip") {
-    spawnVipBurst(targetPos);
-  }
 
   lastPrintedHandle = item?.handle || "@viewer";
 
@@ -1480,7 +1427,7 @@ function spawnPhotoOnLine(item, targetPos) {
     slotIndex,
     baseTilt,
     phase: Math.random() * Math.PI * 2,
-    swingAmp: 0.22,
+    swingAmp: 0.14,
     spawnTime: performance.now()
   });
 }
@@ -1565,7 +1512,7 @@ function processQueue() {
 
         sheet.position.lerpVectors(liftPos, clearTarget, smooth);
         sheet.position.y += Math.sin(f * Math.PI) * 0.32;
-        const endScale = isPortraitMode ? 1.02 : 1;
+        const endScale = isPortraitMode ? 0.96 : 1;
         sheet.scale.setScalar(THREE.MathUtils.lerp(pScale, endScale, smooth));
         sheet.rotation.set(0, 0, 0);
 
@@ -1792,7 +1739,7 @@ function connectLabServer() {
       if (msg.type === "LIVE_PRINTER_EVENT") {
         const handle = msg.username ? (msg.username.startsWith("@") ? msg.username : `@${msg.username}`) : "@viewer";
         const avatarImg = await loadAvatarImage(msg.avatarUrl);
-        enqueuePhoto({ handle, avatarImg, tier: msg.tier || "standard", badge: msg.badge || "💬" });
+        enqueuePhoto({ handle, avatarImg });
         updateHud();
         processQueue();
       }
@@ -1874,7 +1821,7 @@ let testCounter = 1;
 testPrintBtn?.addEventListener("click", () => {
   const raw = (handleInputEl?.value || "").trim();
   const handle = raw ? (raw.startsWith("@") ? raw : `@${raw}`) : `@teste_${testCounter++}`;
-  enqueuePhoto({ handle, avatarImg: null, tier: "vip", badge: "👑" });
+  enqueuePhoto({ handle, avatarImg: null });
   updateHud();
   processQueue();
 });
@@ -1915,23 +1862,7 @@ function animate() {
     const ageSec = (now - item.spawnTime) / 1000;
     const decay = Math.exp(-ageSec * 1.4);
     const swing = Math.sin(t * 6.5 + item.phase) * item.swingAmp * decay;
-    item.mesh.rotation.z = item.baseTilt + swing + Math.sin(t * 1.6 + item.phase) * 0.035;
-  }
-
-  for (let i = vipParticles.length - 1; i >= 0; i--) {
-    const p = vipParticles[i];
-    p.mesh.position.x += p.vx;
-    p.mesh.position.y += p.vy;
-    p.mesh.position.z += p.vz;
-    p.vy -= 0.0018;
-    p.life -= 0.025;
-    p.mesh.material.opacity = Math.max(0, p.life);
-    if (p.life <= 0) {
-      scene.remove(p.mesh);
-      p.mesh.geometry.dispose();
-      p.mesh.material.dispose();
-      vipParticles.splice(i, 1);
-    }
+    item.mesh.rotation.z = item.baseTilt + swing + Math.sin(t * 1.6 + item.phase) * 0.03;
   }
 
   for (const puff of steamPuffs) {
