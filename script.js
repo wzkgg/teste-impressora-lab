@@ -31,46 +31,53 @@ if (container) {
   container.style.background = "#222430";
 }
 
-// --- MÚSICA TRISTE SEM AUTOR + SOM DE IMPRESSORA (WEB AUDIO API) ---
+// --- TRILHA CALMA SEGURA (LO-FI CHUVA + PIANO SUAVE) + SOM DE IMPRESSORA ---
 const ambientAudio = (() => {
   let ctx = null;
   let masterGain = null;
+  let musicGain = null;
+  let sfxGain = null;
   let chordTimer = null;
   let isMuted = false;
   let started = false;
-
-  const chords = [
-    [220.0, 261.63, 329.63, 392.0],
-    [174.61, 220.0, 261.63, 329.63],
-    [146.83, 174.61, 220.0, 261.63],
-    [164.81, 207.65, 246.94, 329.63]
-  ];
-  const melodyNotes = [
-    [440.0, 392.0, 329.63],
-    [349.23, 329.63, 261.63],
-    [293.66, 261.63, 220.0],
-    [329.63, 246.94, 207.65]
-  ];
   let stepIdx = 0;
 
-  function createVinylNoise(audioCtx, dest) {
-    const bufferSize = audioCtx.sampleRate * 2;
+  const chords = [
+    [220.0, 261.63, 329.63, 392.0, 493.88],
+    [174.61, 220.0, 261.63, 329.63, 392.0],
+    [146.83, 174.61, 220.0, 261.63, 329.63],
+    [164.81, 196.0, 246.94, 293.66, 392.0]
+  ];
+
+  const melodyPatterns = [
+    [523.25, 493.88, 392.0, 440.0],
+    [440.0, 392.0, 329.63, 293.66],
+    [349.23, 329.63, 261.63, 293.66],
+    [392.0, 329.63, 293.66, 246.94]
+  ];
+
+  function createRainAndVinyl(audioCtx, dest) {
+    const bufferSize = audioCtx.sampleRate * 3;
     const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
     const data = buffer.getChannelData(0);
+    let lastOut = 0;
     for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * (Math.random() > 0.997 ? 0.35 : 0.025);
+      const white = Math.random() * 2 - 1;
+      lastOut = (lastOut + 0.02 * white) / 1.02;
+      const crackle = Math.random() > 0.9985 ? (Math.random() * 2 - 1) * 0.25 : 0;
+      data[i] = lastOut * 1.8 + crackle;
     }
+
     const noise = audioCtx.createBufferSource();
     noise.buffer = buffer;
     noise.loop = true;
 
     const filter = audioCtx.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.value = 1100;
-    filter.Q.value = 0.9;
+    filter.type = "lowpass";
+    filter.frequency.value = 950;
 
     const gain = audioCtx.createGain();
-    gain.gain.value = 0.035;
+    gain.gain.value = 0.14;
 
     noise.connect(filter);
     filter.connect(gain);
@@ -78,54 +85,75 @@ const ambientAudio = (() => {
     noise.start();
   }
 
-  function playSadStep(idx) {
-    if (!ctx || !masterGain || isMuted) return;
-    const now = ctx.currentTime;
-    const freqs = chords[idx % chords.length];
+  function playPianoNote(freq, startTime, duration, volume) {
+    if (!ctx || !musicGain) return;
+    const osc = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    const g2 = ctx.createGain();
 
-    freqs.forEach((freq, i) => {
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, startTime);
+    osc2.type = "triangle";
+    osc2.frequency.setValueAtTime(freq * 2, startTime);
+
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(1200, startTime);
+    filter.frequency.exponentialRampToValueAtTime(320, startTime + duration);
+
+    g2.gain.value = 0.12;
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(volume, startTime + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc.connect(filter);
+    osc2.connect(g2);
+    g2.connect(filter);
+    filter.connect(gain);
+    gain.connect(musicGain);
+
+    osc.start(startTime);
+    osc2.start(startTime);
+    osc.stop(startTime + duration + 0.05);
+    osc2.stop(startTime + duration + 0.05);
+  }
+
+  function playStep(idx) {
+    if (!ctx || !musicGain || isMuted) return;
+    const now = ctx.currentTime;
+    const chord = chords[idx % chords.length];
+    const pattern = melodyPatterns[idx % melodyPatterns.length];
+
+    chord.forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
       const gain = ctx.createGain();
 
       osc.type = i === 0 ? "sine" : "triangle";
-      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.setValueAtTime(i === 0 ? freq * 0.5 : freq, now);
 
       filter.type = "lowpass";
-      filter.frequency.setValueAtTime(340, now);
-      filter.frequency.exponentialRampToValueAtTime(760, now + 2.2);
-      filter.frequency.exponentialRampToValueAtTime(300, now + 5.8);
+      filter.frequency.setValueAtTime(280, now);
+      filter.frequency.exponentialRampToValueAtTime(620, now + 2.4);
+      filter.frequency.exponentialRampToValueAtTime(260, now + 6.2);
 
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(i === 0 ? 0.075 : 0.026, now + 1.4);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 5.9);
+      gain.gain.linearRampToValueAtTime(i === 0 ? 0.08 : 0.018, now + 1.2);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 6.3);
 
       osc.connect(filter);
       filter.connect(gain);
-      gain.connect(masterGain);
+      gain.connect(musicGain);
 
       osc.start(now);
-      osc.stop(now + 6.0);
+      osc.stop(now + 6.4);
     });
 
-    const notes = melodyNotes[idx % melodyNotes.length];
-    notes.forEach((note, nIdx) => {
-      const t0 = now + nIdx * 1.75;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(note, t0);
-
-      gain.gain.setValueAtTime(0.0001, t0);
-      gain.gain.linearRampToValueAtTime(0.042, t0 + 0.18);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.3);
-
-      osc.connect(gain);
-      gain.connect(masterGain);
-
-      osc.start(t0);
-      osc.stop(t0 + 2.35);
+    pattern.forEach((note, nIdx) => {
+      const jitter = (Math.random() - 0.5) * 0.08;
+      playPianoNote(note, now + nIdx * 1.45 + 0.25 + jitter, 2.6, 0.055);
     });
   }
 
@@ -136,15 +164,23 @@ const ambientAudio = (() => {
 
     ctx = new AudioCtx();
     masterGain = ctx.createGain();
-    masterGain.gain.value = isMuted ? 0 : 0.38;
+    masterGain.gain.value = isMuted ? 0 : 0.65;
     masterGain.connect(ctx.destination);
 
-    createVinylNoise(ctx, masterGain);
-    playSadStep(0);
+    musicGain = ctx.createGain();
+    musicGain.gain.value = 0.72;
+    musicGain.connect(masterGain);
+
+    sfxGain = ctx.createGain();
+    sfxGain.gain.value = 0.95;
+    sfxGain.connect(masterGain);
+
+    createRainAndVinyl(ctx, musicGain);
+    playStep(0);
     chordTimer = setInterval(() => {
       stepIdx += 1;
-      playSadStep(stepIdx);
-    }, 5600);
+      playStep(stepIdx);
+    }, 6000);
 
     started = true;
     syncButton();
@@ -158,13 +194,13 @@ const ambientAudio = (() => {
     }
     isMuted = !isMuted;
     if (ctx && masterGain) {
-      masterGain.gain.setTargetAtTime(isMuted ? 0 : 0.38, ctx.currentTime, 0.08);
+      masterGain.gain.setTargetAtTime(isMuted ? 0 : 0.65, ctx.currentTime, 0.08);
     }
     syncButton();
   }
 
   function playPrinterCycle(durationMs = 1150) {
-    if (!ctx || !masterGain || isMuted) return;
+    if (!ctx || !sfxGain || isMuted) return;
     const now = ctx.currentTime;
     const totalSec = durationMs / 1000;
 
@@ -184,13 +220,13 @@ const ambientAudio = (() => {
 
     const nGain = ctx.createGain();
     nGain.gain.setValueAtTime(0.0001, now);
-    nGain.gain.linearRampToValueAtTime(0.05, now + 0.08);
-    nGain.gain.setValueAtTime(0.045, now + totalSec * 0.78);
+    nGain.gain.linearRampToValueAtTime(0.055, now + 0.08);
+    nGain.gain.setValueAtTime(0.05, now + totalSec * 0.78);
     nGain.gain.exponentialRampToValueAtTime(0.0001, now + totalSec);
 
     noise.connect(bp);
     bp.connect(nGain);
-    nGain.connect(masterGain);
+    nGain.connect(sfxGain);
     noise.start(now);
     noise.stop(now + totalSec + 0.02);
 
@@ -204,11 +240,11 @@ const ambientAudio = (() => {
       osc.frequency.exponentialRampToValueAtTime(92, t0 + 0.075);
 
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(0.032, t0 + 0.012);
+      g.gain.linearRampToValueAtTime(0.036, t0 + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
 
       osc.connect(g);
-      g.connect(masterGain);
+      g.connect(sfxGain);
       osc.start(t0);
       osc.stop(t0 + 0.1);
     }
@@ -219,10 +255,10 @@ const ambientAudio = (() => {
     clickOsc.type = "sine";
     clickOsc.frequency.setValueAtTime(740, clickT);
     clickOsc.frequency.exponentialRampToValueAtTime(220, clickT + 0.035);
-    clickGain.gain.setValueAtTime(0.04, clickT);
+    clickGain.gain.setValueAtTime(0.045, clickT);
     clickGain.gain.exponentialRampToValueAtTime(0.0001, clickT + 0.045);
     clickOsc.connect(clickGain);
-    clickGain.connect(masterGain);
+    clickGain.connect(sfxGain);
     clickOsc.start(clickT);
     clickOsc.stop(clickT + 0.05);
   }
@@ -230,7 +266,7 @@ const ambientAudio = (() => {
   const btn = document.createElement("button");
   btn.id = "ambient-audio-btn";
   btn.type = "button";
-  btn.title = "Música triste (sem autor)";
+  btn.title = "Som ambiente (chuva + piano)";
   btn.textContent = "♪";
   Object.assign(btn.style, {
     position: "fixed",
@@ -534,8 +570,8 @@ container.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.minDistance = 3.4;
-controls.maxDistance = 22.0;
+controls.minDistance = 3.2;
+controls.maxDistance = 24.0;
 controls.maxPolarAngle = Math.PI * 0.51;
 
 // --- LUZES ---
@@ -593,10 +629,10 @@ scene.add(floor);
 
 const wallTex = createOfficeWallTexture();
 const wall = new THREE.Mesh(
-  new THREE.PlaneGeometry(32, 14),
+  new THREE.PlaneGeometry(32, 16),
   new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 })
 );
-wall.position.set(0, 5.6, -6.75);
+wall.position.set(0, 6.2, -6.75);
 wall.receiveShadow = true;
 scene.add(wall);
 
@@ -608,7 +644,7 @@ baseboard.position.set(0, 0.18, -6.62);
 scene.add(baseboard);
 
 const windowGroup = new THREE.Group();
-windowGroup.position.set(-0.25, 7.55, -6.62);
+windowGroup.position.set(-0.25, 7.65, -6.62);
 scene.add(windowGroup);
 
 const winFrame = new THREE.Mesh(new THREE.BoxGeometry(4.85, 2.2, 0.14), makeToonMat(0x1f222b));
@@ -1109,7 +1145,7 @@ function drawOled(statusText, queueCount, pulse = 0) {
   oledCtx.fillStyle = "#94a3b8";
   oledCtx.font = "700 22px monospace";
   oledCtx.textAlign = "left";
-  oledCtx.fillText("LIVE-PRINTER v4.3", 80, 60);
+  oledCtx.fillText("LIVE-PRINTER v4.5", 80, 60);
 
   oledCtx.fillStyle = "#e0f2fe";
   oledCtx.font = "800 46px sans-serif";
@@ -1181,7 +1217,8 @@ function spawnVipBurst(origin) {
   }
 }
 
-// --- CÂMERA, PRESETS E ENQUADRAMENTO ---
+// --- CÂMERA, PRESETS E REESTRUTURAÇÃO VERTICAL (9:16) ---
+let isPortraitMode = false;
 const heroBounds = new THREE.Box3(
   new THREE.Vector3(-4.2, 0.5, -3.2),
   new THREE.Vector3(4.2, 6.2, 1.2)
@@ -1224,25 +1261,64 @@ window.addEventListener("keydown", (e) => {
 });
 
 const _rendererSize = new THREE.Vector2();
-let lastAspectBucket = "";
+let lastLayoutMode = "";
 let baseCamPos = new THREE.Vector3();
+
+function applyPortraitLayout(portrait) {
+  if (portrait) {
+    // Reestrutura para celular em pé: varal e impressora mais compactos e centralizados
+    lineGroup.position.set(-0.25, 5.18, -2.25);
+    lineGroup.scale.set(0.76, 0.92, 1);
+
+    printerGroup.position.set(-0.25, DESK_TOP_Y + 0.025, -0.52);
+    printerGroup.scale.setScalar(0.92);
+
+    deskGroup.position.set(-0.25, 0, 0);
+    deskGroup.scale.set(0.68, 1, 0.92);
+
+    pcGroup.position.set(2.55, DESK_TOP_Y + 0.025, -1.35);
+    pcGroup.scale.setScalar(0.72);
+    mugGroup.position.set(-2.35, DESK_TOP_Y + 0.025, -0.25);
+    lampGroup.position.set(-2.95, DESK_TOP_Y + 0.025, -1.55);
+    plantGroup.position.set(-3.45, DESK_TOP_Y + 0.01, -0.45);
+    notebook.visible = false;
+    paperStack.visible = false;
+  } else {
+    // Layout original de paisagem (PC / OBS horizontal)
+    lineGroup.position.set(-0.25, 4.84, -2.25);
+    lineGroup.scale.set(1, 1, 1);
+
+    printerGroup.position.set(-0.55, DESK_TOP_Y + 0.025, -0.68);
+    printerGroup.scale.setScalar(0.76);
+
+    deskGroup.position.set(0, 0, 0);
+    deskGroup.scale.set(1, 1, 1);
+
+    pcGroup.position.set(3.45, DESK_TOP_Y + 0.025, -1.48);
+    pcGroup.scale.setScalar(0.92);
+    mugGroup.position.set(-2.55, DESK_TOP_Y + 0.025, -0.35);
+    lampGroup.position.set(-3.65, DESK_TOP_Y + 0.025, -1.9);
+    plantGroup.position.set(-4.35, DESK_TOP_Y + 0.01, -0.55);
+    notebook.visible = true;
+    paperStack.visible = true;
+  }
+}
 
 function applyResponsiveCamera(force = false) {
   const width = Math.max(window.innerWidth, 1);
   const height = Math.max(window.innerHeight, 1);
   const aspect = width / height;
 
-  camera.aspect = aspect;
-  camera.fov = aspect < 0.72 ? 54 : aspect < 1.15 ? 44 : 38;
-  camera.updateProjectionMatrix();
-
-  const isPortrait = aspect < 0.85;
-  const bucket = `${isPortrait ? "p" : "l"}:${width < 500 ? 1 : 2}`;
-  if (bucket !== lastAspectBucket) {
-    lastAspectBucket = bucket;
-    deskGroup.scale.x = isPortrait ? 0.84 : 1;
-    lineGroup.scale.x = isPortrait ? 0.9 : 1;
+  isPortraitMode = aspect < 0.85;
+  const modeKey = isPortraitMode ? "portrait" : "landscape";
+  if (modeKey !== lastLayoutMode) {
+    lastLayoutMode = modeKey;
+    applyPortraitLayout(isPortraitMode);
   }
+
+  camera.aspect = aspect;
+  camera.fov = isPortraitMode ? 52 : aspect < 1.15 ? 44 : 38;
+  camera.updateProjectionMatrix();
 
   const maxDpr = width < 500 ? 1.5 : 2;
   const targetDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
@@ -1259,18 +1335,29 @@ function applyResponsiveCamera(force = false) {
   const vFov = THREE.MathUtils.degToRad(camera.fov);
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
 
-  const padding = isPortrait ? 1.26 : 1.08;
+  if (isPortraitMode) {
+    // Enquadramento vertical focado no varal + impressora + mesa central
+    const boundsW = 6.3;
+    const boundsH = 5.4;
+    const distV = (boundsH * 0.52) / Math.tan(vFov / 2);
+    const distH = (boundsW * 0.54) / Math.tan(hFov / 2);
+    const distance = THREE.MathUtils.clamp(Math.max(distV, distH) + 1.2, 7.5, 22.0);
+
+    controls.target.set(-0.25, 3.35, -1.2);
+    baseCamPos.set(-0.25, 3.85, distance);
+    camera.position.copy(baseCamPos);
+    controls.update();
+    return;
+  }
+
+  const padding = 1.08;
   const distV = (heroSize.y * 0.5 * padding) / Math.tan(vFov / 2);
   const distH = (heroSize.x * 0.5 * padding) / Math.tan(hFov / 2);
   const distance = THREE.MathUtils.clamp(Math.max(distV, distH) + heroSize.z * 0.3, 6.0, 26.0);
 
-  const targetY = isPortrait ? heroCenter.y + 0.14 : heroCenter.y - 0.12;
+  const targetY = heroCenter.y - 0.12;
   controls.target.set(heroCenter.x - 0.25, targetY, -1.35);
-  baseCamPos.set(
-    heroCenter.x - 0.12,
-    targetY + (isPortrait ? 0.95 : 0.65),
-    distance
-  );
+  baseCamPos.set(heroCenter.x - 0.12, targetY + 0.65, distance);
   camera.position.copy(baseCamPos);
   controls.update();
 }
@@ -1421,11 +1508,13 @@ function makePhotoTexture(item, revealProgress = 1) {
 function getSlotPosition(slotIndex) {
   const row = slotIndex < 4 ? 0 : 1;
   const col = slotIndex % 4;
-  const spreadX = 1.44;
-  const startX = -2.16;
+  const spreadX = isPortraitMode ? 1.12 : 1.44;
+  const startX = isPortraitMode ? -1.93 : -2.41;
+  const baseY = isPortraitMode ? 5.46 : 5.14;
+  const rowStepY = isPortraitMode ? 1.76 : 1.9;
   return new THREE.Vector3(
     startX + col * spreadX,
-    row === 0 ? 5.14 : 3.24,
+    row === 0 ? baseY : baseY - rowStepY,
     row === 0 ? -1.94 : -1.78
   );
 }
@@ -1467,6 +1556,7 @@ function spawnPhotoOnLine(item, targetPos) {
 
   const baseTilt = ((slotIndex % 3) - 1) * 0.045;
   card.position.copy(targetPos);
+  card.scale.setScalar(isPortraitMode ? 0.84 : 1);
   card.rotation.z = baseTilt;
   scene.add(card);
 
@@ -1566,7 +1656,8 @@ function processQueue() {
 
         sheet.position.lerpVectors(liftPos, clearTarget, smooth);
         sheet.position.y += Math.sin(f * Math.PI) * 0.32;
-        sheet.scale.setScalar(THREE.MathUtils.lerp(pScale, 1, smooth));
+        const endScale = isPortraitMode ? 0.84 : 1;
+        sheet.scale.setScalar(THREE.MathUtils.lerp(pScale, endScale, smooth));
         sheet.rotation.set(0, 0, 0);
 
         if (f < 1) {
@@ -1588,8 +1679,6 @@ function processQueue() {
   }
   requestAnimationFrame(ejectStep);
 }
-
-// Modo automático de live: sem clique/seleção manual nas fotos do varal.
 
 // --- CONEXÃO WEBSOCKET COM O SERVER.JS DO LAB ---
 const LAB_WS_URL = new URLSearchParams(window.location.search).get("ws") || "ws://localhost:3001";
@@ -1724,7 +1813,6 @@ function animate() {
     statusLedMat.color.setHex(isPaused ? 0xef4444 : 0x4ade80);
   }
 
-  // Chuva discreta na janela
   const posAttr = rainGeo.getAttribute("position");
   for (let i = 0; i < rainCount; i++) {
     let y = posAttr.getY(i) - 0.032;
@@ -1733,7 +1821,6 @@ function animate() {
   }
   posAttr.needsUpdate = true;
 
-  // Pêndulo amortecido nas fotos
   for (const item of hungPhotos) {
     const ageSec = (now - item.spawnTime) / 1000;
     const decay = Math.exp(-ageSec * 1.4);
@@ -1741,7 +1828,6 @@ function animate() {
     item.mesh.rotation.z = item.baseTilt + swing + Math.sin(t * 1.6 + item.phase) * 0.035;
   }
 
-  // Partículas VIP
   for (let i = vipParticles.length - 1; i >= 0; i--) {
     const p = vipParticles[i];
     p.mesh.position.x += p.vx;
@@ -1758,7 +1844,6 @@ function animate() {
     }
   }
 
-  // Vapor da caneca
   for (const puff of steamPuffs) {
     const cycle = (t * 0.28 + puff.phase) % 1;
     puff.mesh.position.y = 0.52 + cycle * 0.65;
@@ -1766,7 +1851,6 @@ function animate() {
     puff.mesh.material.opacity = Math.sin(cycle * Math.PI) * 0.16;
   }
 
-  // Idle sway discreto quando o utilizador não mexeu na câmara
   if (!userInteracted && baseCamPos.lengthSq() > 0) {
     camera.position.x = baseCamPos.x + Math.sin(t * 0.35) * 0.14;
     camera.position.y = baseCamPos.y + Math.cos(t * 0.28) * 0.06;
