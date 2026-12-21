@@ -17,18 +17,25 @@ const statusLineEl = document.getElementById("status-line");
 const testPrintBtn = document.getElementById("test-print-btn");
 const clearQueueBtn = document.getElementById("clear-queue-btn");
 
-// Garante que não sobra faixa/vazamento no rodapé da viewport
+// Garante que não sobra faixa/vazamento nem borda roxa na viewport
 document.documentElement.style.background = "#222430";
+document.documentElement.style.border = "none";
+document.documentElement.style.outline = "none";
 document.body.style.margin = "0";
 document.body.style.padding = "0";
 document.body.style.overflow = "hidden";
 document.body.style.background = "#222430";
+document.body.style.border = "none";
+document.body.style.outline = "none";
 if (container) {
   container.style.position = "fixed";
   container.style.inset = "0";
+  container.style.left = "0";
   container.style.width = "100vw";
   container.style.height = "100dvh";
   container.style.background = "#222430";
+  container.style.border = "none";
+  container.style.outline = "none";
 }
 
 // --- CONTROLES DO TOPO (OLHO + MÚSICA SEM SOBREPOR) ---
@@ -367,11 +374,13 @@ function syncHudSpacing() {
   if (drawerEl) {
     drawerEl.style.left = isNarrow ? "12px" : "18px";
     drawerEl.style.maxWidth = "calc(100vw - 24px)";
+    drawerEl.style.borderLeft = "none";
   }
 
   if (restorePillEl) {
     restorePillEl.style.marginTop = isNarrow ? "12px" : "0px";
     restorePillEl.style.marginLeft = isNarrow ? "4px" : "0px";
+    restorePillEl.style.borderLeft = "none";
   }
 }
 
@@ -544,6 +553,55 @@ function createWindowCityTexture() {
   return tex;
 }
 
+function createClockFaceTexture() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+
+  ctx.fillStyle = "#f8fafc";
+  ctx.beginPath();
+  ctx.arc(128, 128, 122, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#1f232b";
+  ctx.lineWidth = 8;
+  ctx.stroke();
+
+  for (let i = 0; i < 12; i++) {
+    const ang = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(128 + Math.cos(ang) * 90, 128 + Math.sin(ang) * 90);
+    ctx.lineTo(128 + Math.cos(ang) * 108, 128 + Math.sin(ang) * 108);
+    ctx.lineWidth = i % 3 === 0 ? 7 : 4;
+    ctx.stroke();
+  }
+
+  // Ponteiros
+  ctx.strokeStyle = "#1f232b";
+  ctx.lineWidth = 9;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(128, 128);
+  ctx.lineTo(176, 98);
+  ctx.stroke();
+
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(128, 128);
+  ctx.lineTo(128, 46);
+  ctx.stroke();
+
+  ctx.fillStyle = "#c47d5b";
+  ctx.beginPath();
+  ctx.arc(128, 128, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 // --- CENA ---
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x222430);
@@ -586,7 +644,7 @@ rimLight.position.set(-3.5, 6.2, -6.5);
 scene.add(rimLight);
 
 const lineGlowLight = new THREE.PointLight(0xfde68a, 5.5, 9.5, 1.65);
-lineGlowLight.position.set(-0.25, 5.3, -1.1);
+lineGlowLight.position.set(-0.25, 5.55, -1.1);
 scene.add(lineGlowLight);
 
 // --- CHÃO + PAREDE + JANELA ---
@@ -637,7 +695,7 @@ baseboard.position.set(0, 0.18, -6.62);
 scene.add(baseboard);
 
 const windowGroup = new THREE.Group();
-windowGroup.position.set(-0.25, 8.75, -6.62);
+windowGroup.position.set(-0.25, 9.0, -6.62);
 scene.add(windowGroup);
 
 const winFrame = new THREE.Mesh(new THREE.BoxGeometry(4.85, 2.2, 0.14), makeToonMat(0x1f222b));
@@ -713,17 +771,14 @@ deskTop.receiveShadow = true;
 addOutline(deskTop, 1.015);
 deskGroup.add(deskTop);
 
-// Avental branco frontal sob o tampo
 const apron = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.24, 0.09), whiteMat);
 apron.position.set(-1.15, DESK_TOP_Y - 0.18, -0.85 + DESK_D / 2 - 0.22);
 deskGroup.add(apron);
 
-// Painel traseiro cinza
 const backPanel = new THREE.Mesh(new THREE.BoxGeometry(5.95, 0.42, 0.08), greyWoodMat);
 backPanel.position.set(-1.15, DESK_TOP_Y - 0.82, -0.85 - DESK_D / 2 + 0.22);
 deskGroup.add(backPanel);
 
-// Perna esquerda em arco branco + travamento em V
 const leftLegGroup = new THREE.Group();
 leftLegGroup.position.set(-3.95, 0, -0.85);
 deskGroup.add(leftLegGroup);
@@ -757,7 +812,6 @@ function addStrut(p1, p2) {
 addStrut([0, 0.62, 0], [0, 1.48, -1.2]);
 addStrut([0, 0.62, 0], [0, 1.48, 1.2]);
 
-// Gaveteiro lateral direito de 3 gavetas (interativas ao clique)
 const cabW = 2.15;
 const cabH = DESK_TOP_Y - TOP_T / 2;
 const cabX = DESK_W / 2 - cabW / 2 - 0.12;
@@ -830,21 +884,38 @@ const divider = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.96, hutchD - 0.08),
 divider.position.set(0.45, 0.54, 0);
 hutchGroup.add(divider);
 
-// Objetos decorativos da estante (sem encostar nas bordas/varal)
-[-3.15, -2.73].forEach((x) => {
+// 1) Pastas kraft afastadas do poste esquerdo do varal
+[-2.55, -2.13].forEach((x) => {
   const binder = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.66, 0.52), kraftMat);
-  binder.position.set(x, hutchH + 0.34, -0.05);
+  binder.position.set(x, hutchH + 0.34, -0.06);
   binder.castShadow = true;
   hutchGroup.add(binder);
 });
 
+// 4) Rádio retrô no topo da estante
+const retroRadio = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.34), kraftMat);
+retroRadio.position.set(-1.32, hutchH + 0.22, -0.08);
+retroRadio.castShadow = true;
+hutchGroup.add(retroRadio);
+
+const radioGrille = new THREE.Mesh(
+  new THREE.BoxGeometry(0.42, 0.24, 0.04),
+  new THREE.MeshBasicMaterial({ color: 0x3b2f26 })
+);
+radioGrille.position.set(-1.32, hutchH + 0.22, 0.1);
+hutchGroup.add(radioGrille);
+
+// 2) Relógio redondo recuado com ponteiros
 const clockCase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 24), kraftMat);
 clockCase.rotation.x = Math.PI / 2;
-clockCase.position.set(1.15, hutchH + 0.34, -0.06);
+clockCase.position.set(1.15, hutchH + 0.26, -0.22);
 hutchGroup.add(clockCase);
 
-const clockFace = new THREE.Mesh(new THREE.CircleGeometry(0.175, 24), whiteMat);
-clockFace.position.set(1.15, hutchH + 0.34, 0.005);
+const clockFace = new THREE.Mesh(
+  new THREE.CircleGeometry(0.185, 24),
+  new THREE.MeshBasicMaterial({ map: createClockFaceTexture() })
+);
+clockFace.position.set(1.15, hutchH + 0.26, -0.155);
 hutchGroup.add(clockFace);
 
 for (let i = 0; i < 4; i++) {
@@ -927,7 +998,7 @@ mouse.position.set(1.22, 0.035, 0.78);
 addOutline(mouse, 1.03);
 pcGroup.add(mouse);
 
-// --- PROPS (CANECA, LUMINÁRIA, PLANTA, VASO) ---
+// --- PROPS ---
 const mugGroup = new THREE.Group();
 mugGroup.position.set(-2.65, DESK_TOP_Y + TOP_T / 2, -0.28);
 deskGroup.add(mugGroup);
@@ -964,7 +1035,6 @@ vase.castShadow = true;
 addOutline(vase, 1.03);
 deskGroup.add(vase);
 
-// Planta apoiada firme sobre o tampo (sem flutuar na quina)
 const plantGroup = new THREE.Group();
 plantGroup.position.set(-3.78, DESK_TOP_Y + TOP_T / 2, -0.32);
 deskGroup.add(plantGroup);
@@ -1037,9 +1107,9 @@ lampHead.rotation.z = -0.34;
 lampHead.castShadow = true;
 headPivot.add(lampHead);
 
-// --- VARAL (SEM HALO DE BRILHO, ALINHADO ACIMA DA ESTANTE) ---
+// --- 2) VARAL SUBIDO E RECUADO ---
 const lineGroup = new THREE.Group();
-lineGroup.position.set(-0.25, 5.75, -1.78);
+lineGroup.position.set(-0.25, 6.0, -1.95);
 scene.add(lineGroup);
 
 const poleMat = makeToonMat(0x2d323b);
@@ -1214,7 +1284,6 @@ function updateHud() {
   drawOled(getOledStatus(), queue.length, 0);
 }
 
-// Polaroid limpa e fosca (sem brilho / sem badge amarelo)
 function makePhotoTexture(item, revealProgress = 1) {
   const handle = typeof item === "string" ? item : item?.handle || "@viewer";
   const avatarImg = typeof item === "object" ? item?.avatarImg : null;
@@ -1271,12 +1340,12 @@ function getSlotPosition(slotIndex) {
   const col = slotIndex % 4;
   const spreadX = isPortraitMode ? 0.96 : 1.42;
   const startX = isPortraitMode ? -1.44 : -2.38;
-  const baseY = isPortraitMode ? 5.88 : 5.82;
+  const baseY = isPortraitMode ? 6.13 : 6.07;
   const rowStepY = isPortraitMode ? 1.42 : 1.48;
   return new THREE.Vector3(
     startX + col * spreadX,
     row === 0 ? baseY : baseY - rowStepY,
-    row === 0 ? -1.52 : -1.42
+    row === 0 ? -1.68 : -1.58
   );
 }
 
@@ -1447,14 +1516,14 @@ const baseCamPos = new THREE.Vector3();
 
 function applyPortraitLayout(portrait) {
   if (portrait) {
-    lineGroup.position.set(-0.25, 5.75, -1.72);
+    lineGroup.position.set(-0.25, 6.0, -1.88);
     lineGroup.scale.set(0.84, 0.94, 1);
     printerGroup.position.set(-0.35, DESK_TOP_Y + TOP_T / 2 + 0.02, -0.35);
     printerGroup.scale.setScalar(0.88);
     deskGroup.position.set(-0.25, 0, 0);
     deskGroup.scale.set(0.82, 1, 0.96);
   } else {
-    lineGroup.position.set(-0.25, 5.75, -1.78);
+    lineGroup.position.set(-0.25, 6.0, -1.95);
     lineGroup.scale.set(1, 1, 1);
     printerGroup.position.set(-1.35, DESK_TOP_Y + TOP_T / 2 + 0.02, -0.35);
     printerGroup.scale.setScalar(0.72);
