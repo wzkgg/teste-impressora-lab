@@ -46,7 +46,6 @@ Object.assign(topControlsBar.style, {
 });
 document.body.appendChild(topControlsBar);
 
-// Usa um botão próprio dentro da barra para não duplicar listeners do HTML
 const hudToggleBtn = document.createElement("button");
 hudToggleBtn.id = "hud-toggle-btn-runtime";
 hudToggleBtn.type = "button";
@@ -345,6 +344,23 @@ const ambientAudio = (() => {
 
   return { playPrinterCycle };
 })();
+
+// --- AJUSTE DE LAYOUT DO HUD (EVITA CORTE DO CONTADOR E COLAGEM DO BOTÃO) ---
+function syncHudSpacing() {
+  const isNarrow = window.innerWidth < 640;
+  const barWidth = topControlsBar.getBoundingClientRect().width || 88;
+
+  if (counterEl) {
+    counterEl.style.whiteSpace = "nowrap";
+    counterEl.style.flexShrink = "0";
+    counterEl.style.marginRight = `${barWidth + 12}px`;
+  }
+
+  if (restorePillEl) {
+    restorePillEl.style.marginTop = isNarrow ? "12px" : "0px";
+    restorePillEl.style.marginLeft = isNarrow ? "4px" : "0px";
+  }
+}
 
 // --- GRADIENTE CEL-SHADING (ESTILO GAME) ---
 function createToonGradient(steps = 4) {
@@ -1184,7 +1200,7 @@ function drawOled(statusText, queueCount, pulse = 0) {
   oledCtx.fillStyle = "#94a3b8";
   oledCtx.font = "700 22px monospace";
   oledCtx.textAlign = "left";
-  oledCtx.fillText("LIVE-PRINTER v4.7", 80, 60);
+  oledCtx.fillText("LIVE-PRINTER v4.8", 80, 60);
 
   oledCtx.fillStyle = "#e0f2fe";
   oledCtx.font = "800 46px sans-serif";
@@ -1313,6 +1329,7 @@ function updateHud() {
     queuePillEl.textContent = `Fila: ${queue.length}`;
     queuePillEl.classList.toggle("is-busy", isPrinting || queue.length > 0);
   }
+  syncHudSpacing();
   drawOledSafe();
 }
 
@@ -1390,8 +1407,9 @@ function makePhotoTexture(item, revealProgress = 1) {
 function getSlotPosition(slotIndex) {
   const row = slotIndex < 4 ? 0 : 1;
   const col = slotIndex % 4;
-  const spreadX = isPortraitMode ? 1.24 : 1.44;
-  const startX = isPortraitMode ? -2.11 : -2.41;
+  // Compacta espaçamento horizontal em retrato para manter as 4 colunas entre os postes
+  const spreadX = isPortraitMode ? 1.06 : 1.44;
+  const startX = isPortraitMode ? -1.84 : -2.41;
   const baseY = isPortraitMode ? 5.26 : 5.14;
   const rowStepY = isPortraitMode ? 1.78 : 1.9;
   return new THREE.Vector3(
@@ -1405,7 +1423,7 @@ function reflowHungPhotos() {
   for (const p of hungPhotos) {
     const pos = getSlotPosition(p.slotIndex);
     p.mesh.position.copy(pos);
-    p.mesh.scale.setScalar(isPortraitMode ? 1.15 : 1);
+    p.mesh.scale.setScalar(isPortraitMode ? 1.02 : 1);
   }
 }
 
@@ -1425,10 +1443,11 @@ function spawnPhotoOnLine(item, targetPos) {
     latestBadgeMesh.parent.remove(latestBadgeMesh);
   }
   const topBadge = new THREE.Mesh(
-    new THREE.BoxGeometry(0.28, 0.14, 0.04),
+    new THREE.BoxGeometry(0.24, 0.12, 0.04),
     new THREE.MeshBasicMaterial({ color: 0xf59e0b })
   );
-  topBadge.position.set(-0.28, -0.45, 0.03);
+  // Recuado para dentro da borda do cartão
+  topBadge.position.set(-0.24, -0.4, 0.03);
   card.add(topBadge);
   latestBadgeMesh = topBadge;
 
@@ -1444,9 +1463,9 @@ function spawnPhotoOnLine(item, targetPos) {
     hungPhotos.splice(existingIdx, 1);
   }
 
-  const baseTilt = ((slotIndex % 3) - 1) * 0.045;
+  const baseTilt = ((slotIndex % 3) - 1) * 0.025;
   card.position.copy(targetPos);
-  card.scale.setScalar(isPortraitMode ? 1.15 : 1);
+  card.scale.setScalar(isPortraitMode ? 1.02 : 1);
   card.rotation.z = baseTilt;
   scene.add(card);
 
@@ -1546,7 +1565,7 @@ function processQueue() {
 
         sheet.position.lerpVectors(liftPos, clearTarget, smooth);
         sheet.position.y += Math.sin(f * Math.PI) * 0.32;
-        const endScale = isPortraitMode ? 1.15 : 1;
+        const endScale = isPortraitMode ? 1.02 : 1;
         sheet.scale.setScalar(THREE.MathUtils.lerp(pScale, endScale, smooth));
         sheet.rotation.set(0, 0, 0);
 
@@ -1651,6 +1670,8 @@ function applyResponsiveCamera(force = false) {
     lastLayoutMode = modeKey;
     applyPortraitLayout(isPortraitMode);
   }
+
+  syncHudSpacing();
 
   camera.aspect = aspect;
   camera.fov = isPortraitMode ? 48 : aspect < 1.15 ? 44 : 38;
@@ -1817,6 +1838,7 @@ closeDrawerBtn?.addEventListener("click", () => {
 hideDrawerBtn?.addEventListener("click", () => {
   drawerEl?.classList.add("is-hidden-permanently");
   restorePillEl?.classList.add("is-visible");
+  syncHudSpacing();
 });
 restorePillEl?.addEventListener("click", () => {
   drawerEl?.classList.remove("is-hidden-permanently", "is-closed");
