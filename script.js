@@ -17,6 +17,20 @@ const statusLineEl = document.getElementById("status-line");
 const testPrintBtn = document.getElementById("test-print-btn");
 const clearQueueBtn = document.getElementById("clear-queue-btn");
 
+// Garante que não sobra faixa/vazamento no rodapé da viewport
+document.documentElement.style.background = "#222430";
+document.body.style.margin = "0";
+document.body.style.padding = "0";
+document.body.style.overflow = "hidden";
+document.body.style.background = "#222430";
+if (container) {
+  container.style.position = "fixed";
+  container.style.inset = "0";
+  container.style.width = "100vw";
+  container.style.height = "100dvh";
+  container.style.background = "#222430";
+}
+
 // --- MÚSICA TRISTE SEM AUTOR + SOM DE IMPRESSORA (WEB AUDIO API) ---
 const ambientAudio = (() => {
   let ctx = null;
@@ -593,7 +607,6 @@ const baseboard = new THREE.Mesh(
 baseboard.position.set(0, 0.18, -6.62);
 scene.add(baseboard);
 
-// Janela elevada sem sobrepor o varal
 const windowGroup = new THREE.Group();
 windowGroup.position.set(-0.25, 7.55, -6.62);
 scene.add(windowGroup);
@@ -989,7 +1002,7 @@ const wireMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
 const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
 const haloMat = new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.18 });
 
-[0.86, -1.26].forEach((yBase, rowIdx) => {
+[0.92, -1.32].forEach((yBase, rowIdx) => {
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-2.85, yBase, 0),
     new THREE.Vector3(-1.4, yBase - 0.15, 0.07),
@@ -1096,7 +1109,7 @@ function drawOled(statusText, queueCount, pulse = 0) {
   oledCtx.fillStyle = "#94a3b8";
   oledCtx.font = "700 22px monospace";
   oledCtx.textAlign = "left";
-  oledCtx.fillText("LIVE-PRINTER v4.2", 80, 60);
+  oledCtx.fillText("LIVE-PRINTER v4.3", 80, 60);
 
   oledCtx.fillStyle = "#e0f2fe";
   oledCtx.font = "800 46px sans-serif";
@@ -1280,6 +1293,7 @@ if (window.visualViewport) {
 }
 
 // --- FILA, IMPRESSÃO RETA, REVELAÇÃO POLAROID E VARAL ---
+const MAX_QUEUE = 40;
 const queue = [];
 const hungPhotos = [];
 const avatarImgCache = new Map();
@@ -1291,6 +1305,7 @@ let totalPrinted = 0;
 let latestBadgeMesh = null;
 
 function enqueuePhoto(item) {
+  if (queue.length >= MAX_QUEUE) queue.shift();
   const cleanHandle = (item.handle || "@viewer").toLowerCase();
   const isDuplicateRecent = recentHandles.slice(-4).includes(cleanHandle);
   if (isDuplicateRecent && queue.length > 0) {
@@ -1410,7 +1425,7 @@ function getSlotPosition(slotIndex) {
   const startX = -2.16;
   return new THREE.Vector3(
     startX + col * spreadX,
-    row === 0 ? 5.14 : 3.32,
+    row === 0 ? 5.14 : 3.24,
     row === 0 ? -1.94 : -1.78
   );
 }
@@ -1579,11 +1594,20 @@ function processQueue() {
 // --- CONEXÃO WEBSOCKET COM O SERVER.JS DO LAB ---
 const LAB_WS_URL = new URLSearchParams(window.location.search).get("ws") || "ws://localhost:3001";
 let labSocket = null;
+let reconnectTimer = null;
 
 function connectLabServer() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
   try {
+    if (labSocket && (labSocket.readyState === WebSocket.OPEN || labSocket.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
     labSocket = new WebSocket(LAB_WS_URL);
   } catch {
+    reconnectTimer = setTimeout(connectLabServer, 3000);
     return;
   }
 
@@ -1615,7 +1639,7 @@ function connectLabServer() {
       statusLineEl.textContent = "WS desconectado — tentando reconectar...";
       statusLineEl.classList.remove("is-ok");
     }
-    setTimeout(connectLabServer, 3000);
+    reconnectTimer = setTimeout(connectLabServer, 3000);
   });
 }
 
