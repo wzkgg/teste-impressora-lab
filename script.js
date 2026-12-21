@@ -10,7 +10,7 @@ const closeDrawerBtn = document.getElementById("close-drawer-btn");
 const hideDrawerBtn = document.getElementById("hide-drawer-permanently");
 const restorePillEl = document.getElementById("restore-drawer-pill");
 const pauseBtn = document.getElementById("pause-btn");
-let hudToggleBtn = document.getElementById("hud-toggle-btn");
+const existingHudToggleBtn = document.getElementById("hud-toggle-btn");
 const handleInputEl = document.getElementById("live-handle");
 const applyHandleBtn = document.getElementById("apply-handle-btn");
 const statusLineEl = document.getElementById("status-line");
@@ -46,11 +46,10 @@ Object.assign(topControlsBar.style, {
 });
 document.body.appendChild(topControlsBar);
 
-if (!hudToggleBtn) {
-  hudToggleBtn = document.createElement("button");
-  hudToggleBtn.id = "hud-toggle-btn";
-  hudToggleBtn.type = "button";
-}
+// Usa um botão próprio dentro da barra para não duplicar listeners do HTML
+const hudToggleBtn = document.createElement("button");
+hudToggleBtn.id = "hud-toggle-btn-runtime";
+hudToggleBtn.type = "button";
 hudToggleBtn.title = "Esconder/mostrar HUD";
 hudToggleBtn.textContent = "👁";
 Object.assign(hudToggleBtn.style, {
@@ -67,6 +66,9 @@ Object.assign(hudToggleBtn.style, {
   alignItems: "center",
   justifyContent: "center"
 });
+if (existingHudToggleBtn) {
+  existingHudToggleBtn.style.display = "none";
+}
 topControlsBar.appendChild(hudToggleBtn);
 
 // --- TRILHA CALMA SEGURA (LO-FI CHUVA + PIANO SUAVE) + SOM DE IMPRESSORA ---
@@ -1182,7 +1184,7 @@ function drawOled(statusText, queueCount, pulse = 0) {
   oledCtx.fillStyle = "#94a3b8";
   oledCtx.font = "700 22px monospace";
   oledCtx.textAlign = "left";
-  oledCtx.fillText("LIVE-PRINTER v4.6", 80, 60);
+  oledCtx.fillText("LIVE-PRINTER v4.7", 80, 60);
 
   oledCtx.fillStyle = "#e0f2fe";
   oledCtx.font = "800 46px sans-serif";
@@ -1254,183 +1256,6 @@ function spawnVipBurst(origin) {
   }
 }
 
-// --- CÂMERA, PRESETS E REESTRUTURAÇÃO VERTICAL (9:16) ---
-let isPortraitMode = false;
-const heroBounds = new THREE.Box3(
-  new THREE.Vector3(-4.2, 0.5, -3.2),
-  new THREE.Vector3(4.2, 6.2, 1.2)
-);
-const heroCenter = new THREE.Vector3();
-const heroSize = new THREE.Vector3();
-heroBounds.getCenter(heroCenter);
-heroBounds.getSize(heroSize);
-
-let userInteracted = false;
-controls.addEventListener("start", () => {
-  userInteracted = true;
-});
-
-const cameraPresets = {
-  1: { pos: null, target: null },
-  2: { pos: new THREE.Vector3(-0.55, 3.35, 2.85), target: new THREE.Vector3(-0.55, 2.45, -0.65) },
-  3: { pos: new THREE.Vector3(-0.25, 4.75, 5.2), target: new THREE.Vector3(-0.25, 4.45, -2.0) }
-};
-
-function focusCameraPreset(key) {
-  const preset = cameraPresets[key];
-  if (!preset) return;
-  if (key === "1") {
-    userInteracted = false;
-    applyResponsiveCamera(true);
-    return;
-  }
-  userInteracted = true;
-  camera.position.copy(preset.pos);
-  controls.target.copy(preset.target);
-  controls.update();
-}
-
-window.addEventListener("keydown", (e) => {
-  if (document.activeElement === handleInputEl) return;
-  if (e.key === "1" || e.key === "2" || e.key === "3") {
-    focusCameraPreset(e.key);
-  }
-});
-
-const _rendererSize = new THREE.Vector2();
-let lastLayoutMode = "";
-let baseCamPos = new THREE.Vector3();
-
-function reflowHungPhotos() {
-  for (const p of hungPhotos) {
-    const pos = getSlotPosition(p.slotIndex);
-    p.mesh.position.copy(pos);
-    p.mesh.scale.setScalar(isPortraitMode ? 1.15 : 1);
-  }
-}
-
-function applyPortraitLayout(portrait) {
-  if (portrait) {
-    // Mais próximo da mesa, varal compacto e props de escritório visíveis sem texto
-    lineGroup.position.set(-0.25, 4.96, -2.2);
-    lineGroup.scale.set(0.84, 0.94, 1);
-
-    printerGroup.position.set(-0.25, DESK_TOP_Y + 0.025, -0.45);
-    printerGroup.scale.setScalar(0.95);
-
-    deskGroup.position.set(-0.25, 0, 0);
-    deskGroup.scale.set(0.74, 1, 0.94);
-
-    pcGroup.position.set(2.85, DESK_TOP_Y + 0.025, -1.35);
-    pcGroup.scale.setScalar(0.78);
-    mugGroup.position.set(-2.35, DESK_TOP_Y + 0.025, -0.25);
-    lampGroup.position.set(-3.15, DESK_TOP_Y + 0.025, -1.55);
-    plantGroup.position.set(-3.65, DESK_TOP_Y + 0.01, -0.45);
-    notebook.visible = false;
-    paperStack.visible = false;
-    artFrame.visible = false;
-    artCanvas.visible = false;
-    shelf.visible = false;
-  } else {
-    // Layout de paisagem (PC / OBS horizontal)
-    lineGroup.position.set(-0.25, 4.84, -2.25);
-    lineGroup.scale.set(1, 1, 1);
-
-    printerGroup.position.set(-0.55, DESK_TOP_Y + 0.025, -0.68);
-    printerGroup.scale.setScalar(0.76);
-
-    deskGroup.position.set(0, 0, 0);
-    deskGroup.scale.set(1, 1, 1);
-
-    pcGroup.position.set(3.45, DESK_TOP_Y + 0.025, -1.48);
-    pcGroup.scale.setScalar(0.92);
-    mugGroup.position.set(-2.55, DESK_TOP_Y + 0.025, -0.35);
-    lampGroup.position.set(-3.65, DESK_TOP_Y + 0.025, -1.9);
-    plantGroup.position.set(-4.35, DESK_TOP_Y + 0.01, -0.55);
-    notebook.visible = true;
-    paperStack.visible = true;
-    artFrame.visible = true;
-    artCanvas.visible = true;
-    shelf.visible = true;
-  }
-  reflowHungPhotos();
-}
-
-function applyResponsiveCamera(force = false) {
-  const width = Math.max(window.innerWidth, 1);
-  const height = Math.max(window.innerHeight, 1);
-  const aspect = width / height;
-
-  isPortraitMode = aspect < 0.85;
-  const modeKey = isPortraitMode ? "portrait" : "landscape";
-  if (modeKey !== lastLayoutMode) {
-    lastLayoutMode = modeKey;
-    applyPortraitLayout(isPortraitMode);
-  }
-
-  camera.aspect = aspect;
-  camera.fov = isPortraitMode ? 48 : aspect < 1.15 ? 44 : 38;
-  camera.updateProjectionMatrix();
-
-  const maxDpr = width < 500 ? 1.5 : 2;
-  const targetDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-  if (renderer.getPixelRatio() !== targetDpr) {
-    renderer.setPixelRatio(targetDpr);
-  }
-  renderer.getSize(_rendererSize);
-  if (_rendererSize.x !== width || _rendererSize.y !== height) {
-    renderer.setSize(width, height, false);
-  }
-
-  if (userInteracted && !force) return;
-
-  const vFov = THREE.MathUtils.degToRad(camera.fov);
-  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-
-  if (isPortraitMode) {
-    // Aproximação real para deixar fotos e mesa grandes na tela vertical
-    const boundsW = 5.4;
-    const boundsH = 4.6;
-    const distV = (boundsH * 0.5) / Math.tan(vFov / 2);
-    const distH = (boundsW * 0.5) / Math.tan(hFov / 2);
-    const distance = THREE.MathUtils.clamp(Math.max(distV, distH) + 0.6, 5.8, 16.0);
-
-    controls.target.set(-0.25, 3.15, -1.1);
-    baseCamPos.set(-0.25, 3.45, distance);
-    camera.position.copy(baseCamPos);
-    controls.update();
-    return;
-  }
-
-  const padding = 1.08;
-  const distV = (heroSize.y * 0.5 * padding) / Math.tan(vFov / 2);
-  const distH = (heroSize.x * 0.5 * padding) / Math.tan(hFov / 2);
-  const distance = THREE.MathUtils.clamp(Math.max(distV, distH) + heroSize.z * 0.3, 6.0, 26.0);
-
-  const targetY = heroCenter.y - 0.12;
-  controls.target.set(heroCenter.x - 0.25, targetY, -1.35);
-  baseCamPos.set(heroCenter.x - 0.12, targetY + 0.65, distance);
-  camera.position.copy(baseCamPos);
-  controls.update();
-}
-
-applyResponsiveCamera(true);
-
-let resizeTimer = null;
-function handleViewportChange() {
-  clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => applyResponsiveCamera(false), 120);
-}
-
-window.addEventListener("resize", handleViewportChange);
-window.addEventListener("orientationchange", () => {
-  userInteracted = false;
-  setTimeout(() => applyResponsiveCamera(true), 180);
-});
-if (window.visualViewport) {
-  window.visualViewport.addEventListener("resize", handleViewportChange);
-}
-
 // --- FILA, IMPRESSÃO RETA, REVELAÇÃO POLAROID E VARAL ---
 const MAX_QUEUE = 40;
 const queue = [];
@@ -1442,6 +1267,7 @@ let isPaused = false;
 let isPrinting = false;
 let totalPrinted = 0;
 let latestBadgeMesh = null;
+let isPortraitMode = false;
 
 function enqueuePhoto(item) {
   if (queue.length >= MAX_QUEUE) queue.shift();
@@ -1477,13 +1303,17 @@ function getOledStatus() {
   return "ONLINE";
 }
 
+function drawOledSafe() {
+  drawOled(getOledStatus(), queue.length, 0);
+}
+
 function updateHud() {
   if (counterEl) counterEl.textContent = `${totalPrinted} FOTOS`;
   if (queuePillEl) {
     queuePillEl.textContent = `Fila: ${queue.length}`;
     queuePillEl.classList.toggle("is-busy", isPrinting || queue.length > 0);
   }
-  drawOled(getOledStatus(), queue.length, 0);
+  drawOledSafe();
 }
 
 function makePhotoTexture(item, revealProgress = 1) {
@@ -1569,6 +1399,14 @@ function getSlotPosition(slotIndex) {
     row === 0 ? baseY : baseY - rowStepY,
     row === 0 ? -1.94 : -1.78
   );
+}
+
+function reflowHungPhotos() {
+  for (const p of hungPhotos) {
+    const pos = getSlotPosition(p.slotIndex);
+    p.mesh.position.copy(pos);
+    p.mesh.scale.setScalar(isPortraitMode ? 1.15 : 1);
+  }
 }
 
 function spawnPhotoOnLine(item, targetPos) {
@@ -1732,6 +1570,171 @@ function processQueue() {
   requestAnimationFrame(ejectStep);
 }
 
+// --- CÂMERA, PRESETS E REESTRUTURAÇÃO VERTICAL (9:16) ---
+const heroBounds = new THREE.Box3(
+  new THREE.Vector3(-4.2, 0.5, -3.2),
+  new THREE.Vector3(4.2, 6.2, 1.2)
+);
+const heroCenter = new THREE.Vector3();
+const heroSize = new THREE.Vector3();
+heroBounds.getCenter(heroCenter);
+heroBounds.getSize(heroSize);
+
+let userInteracted = false;
+controls.addEventListener("start", () => {
+  userInteracted = true;
+});
+
+const cameraPresets = {
+  1: { pos: null, target: null },
+  2: { pos: new THREE.Vector3(-0.55, 3.35, 2.85), target: new THREE.Vector3(-0.55, 2.45, -0.65) },
+  3: { pos: new THREE.Vector3(-0.25, 4.75, 5.2), target: new THREE.Vector3(-0.25, 4.45, -2.0) }
+};
+
+const _rendererSize = new THREE.Vector2();
+let lastLayoutMode = "";
+const baseCamPos = new THREE.Vector3();
+
+function applyPortraitLayout(portrait) {
+  if (portrait) {
+    lineGroup.position.set(-0.25, 4.96, -2.2);
+    lineGroup.scale.set(0.84, 0.94, 1);
+
+    printerGroup.position.set(-0.25, DESK_TOP_Y + 0.025, -0.45);
+    printerGroup.scale.setScalar(0.95);
+
+    deskGroup.position.set(-0.25, 0, 0);
+    deskGroup.scale.set(0.74, 1, 0.94);
+
+    pcGroup.position.set(2.85, DESK_TOP_Y + 0.025, -1.35);
+    pcGroup.scale.setScalar(0.78);
+    mugGroup.position.set(-2.35, DESK_TOP_Y + 0.025, -0.25);
+    lampGroup.position.set(-3.15, DESK_TOP_Y + 0.025, -1.55);
+    plantGroup.position.set(-3.65, DESK_TOP_Y + 0.01, -0.45);
+    notebook.visible = false;
+    paperStack.visible = false;
+    artFrame.visible = false;
+    artCanvas.visible = false;
+    shelf.visible = false;
+  } else {
+    lineGroup.position.set(-0.25, 4.84, -2.25);
+    lineGroup.scale.set(1, 1, 1);
+
+    printerGroup.position.set(-0.55, DESK_TOP_Y + 0.025, -0.68);
+    printerGroup.scale.setScalar(0.76);
+
+    deskGroup.position.set(0, 0, 0);
+    deskGroup.scale.set(1, 1, 1);
+
+    pcGroup.position.set(3.45, DESK_TOP_Y + 0.025, -1.48);
+    pcGroup.scale.setScalar(0.92);
+    mugGroup.position.set(-2.55, DESK_TOP_Y + 0.025, -0.35);
+    lampGroup.position.set(-3.65, DESK_TOP_Y + 0.025, -1.9);
+    plantGroup.position.set(-4.35, DESK_TOP_Y + 0.01, -0.55);
+    notebook.visible = true;
+    paperStack.visible = true;
+    artFrame.visible = true;
+    artCanvas.visible = true;
+    shelf.visible = true;
+  }
+  reflowHungPhotos();
+}
+
+function applyResponsiveCamera(force = false) {
+  const width = Math.max(window.innerWidth, 1);
+  const height = Math.max(window.innerHeight, 1);
+  const aspect = width / height;
+
+  isPortraitMode = aspect < 0.85;
+  const modeKey = isPortraitMode ? "portrait" : "landscape";
+  if (modeKey !== lastLayoutMode) {
+    lastLayoutMode = modeKey;
+    applyPortraitLayout(isPortraitMode);
+  }
+
+  camera.aspect = aspect;
+  camera.fov = isPortraitMode ? 48 : aspect < 1.15 ? 44 : 38;
+  camera.updateProjectionMatrix();
+
+  const maxDpr = width < 500 ? 1.5 : 2;
+  const targetDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+  if (renderer.getPixelRatio() !== targetDpr) {
+    renderer.setPixelRatio(targetDpr);
+  }
+  renderer.getSize(_rendererSize);
+  if (_rendererSize.x !== width || _rendererSize.y !== height) {
+    renderer.setSize(width, height, false);
+  }
+
+  if (userInteracted && !force) return;
+
+  const vFov = THREE.MathUtils.degToRad(camera.fov);
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+
+  if (isPortraitMode) {
+    const boundsW = 5.4;
+    const boundsH = 4.6;
+    const distV = (boundsH * 0.5) / Math.tan(vFov / 2);
+    const distH = (boundsW * 0.5) / Math.tan(hFov / 2);
+    const distance = THREE.MathUtils.clamp(Math.max(distV, distH) + 0.6, 5.8, 16.0);
+
+    controls.target.set(-0.25, 3.15, -1.1);
+    baseCamPos.set(-0.25, 3.45, distance);
+    camera.position.copy(baseCamPos);
+    controls.update();
+    return;
+  }
+
+  const padding = 1.08;
+  const distV = (heroSize.y * 0.5 * padding) / Math.tan(vFov / 2);
+  const distH = (heroSize.x * 0.5 * padding) / Math.tan(hFov / 2);
+  const distance = THREE.MathUtils.clamp(Math.max(distV, distH) + heroSize.z * 0.3, 6.0, 26.0);
+
+  const targetY = heroCenter.y - 0.12;
+  controls.target.set(heroCenter.x - 0.25, targetY, -1.35);
+  baseCamPos.set(heroCenter.x - 0.12, targetY + 0.65, distance);
+  camera.position.copy(baseCamPos);
+  controls.update();
+}
+
+function focusCameraPreset(key) {
+  const preset = cameraPresets[key];
+  if (!preset) return;
+  if (key === "1") {
+    userInteracted = false;
+    applyResponsiveCamera(true);
+    return;
+  }
+  userInteracted = true;
+  camera.position.copy(preset.pos);
+  controls.target.copy(preset.target);
+  controls.update();
+}
+
+window.addEventListener("keydown", (e) => {
+  if (document.activeElement === handleInputEl) return;
+  if (e.key === "1" || e.key === "2" || e.key === "3") {
+    focusCameraPreset(e.key);
+  }
+});
+
+applyResponsiveCamera(true);
+
+let resizeTimer = null;
+function handleViewportChange() {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => applyResponsiveCamera(false), 120);
+}
+
+window.addEventListener("resize", handleViewportChange);
+window.addEventListener("orientationchange", () => {
+  userInteracted = false;
+  setTimeout(() => applyResponsiveCamera(true), 180);
+});
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", handleViewportChange);
+}
+
 // --- CONEXÃO WEBSOCKET COM O SERVER.JS DO LAB ---
 const LAB_WS_URL = new URLSearchParams(window.location.search).get("ws") || "ws://localhost:3001";
 let labSocket = null;
@@ -1793,7 +1796,7 @@ window.__labEmit = (kind = "gift", username = "wzkgg") => {
 // --- EVENTOS DO HUD ---
 let hudHidden = false;
 function setHudHidden(hidden) {
-  hudHidden = hidden;
+  hudHidden = Boolean(hidden);
   document.body.classList.toggle("hud-hidden", hudHidden);
   hudToggleBtn.textContent = hudHidden ? "🙈" : "👁";
   [counterEl, queuePillEl, drawerEl, drawerToggleBtn, restorePillEl].forEach((el) => {
@@ -1829,7 +1832,7 @@ pauseBtn?.addEventListener("click", () => {
   updateHud();
   if (!isPaused) processQueue();
 });
-hudToggleBtn?.addEventListener("click", (e) => {
+hudToggleBtn.addEventListener("click", (e) => {
   e.stopPropagation();
   setHudHidden(!hudHidden);
 });
