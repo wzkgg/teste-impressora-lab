@@ -10,7 +10,7 @@ const closeDrawerBtn = document.getElementById("close-drawer-btn");
 const hideDrawerBtn = document.getElementById("hide-drawer-permanently");
 const restorePillEl = document.getElementById("restore-drawer-pill");
 const pauseBtn = document.getElementById("pause-btn");
-const hudToggleBtn = document.getElementById("hud-toggle-btn");
+let hudToggleBtn = document.getElementById("hud-toggle-btn");
 const handleInputEl = document.getElementById("live-handle");
 const applyHandleBtn = document.getElementById("apply-handle-btn");
 const statusLineEl = document.getElementById("status-line");
@@ -30,6 +30,44 @@ if (container) {
   container.style.height = "100dvh";
   container.style.background = "#222430";
 }
+
+// --- CONTROLES DO TOPO (OLHO + MÚSICA SEM SOBREPOR) ---
+const topControlsBar = document.createElement("div");
+topControlsBar.id = "top-controls-bar";
+Object.assign(topControlsBar.style, {
+  position: "fixed",
+  top: "calc(14px + env(safe-area-inset-top, 0px))",
+  right: "calc(14px + env(safe-area-inset-right, 0px))",
+  zIndex: "60",
+  display: "flex",
+  alignItems: "center",
+  gap: "8px",
+  pointerEvents: "auto"
+});
+document.body.appendChild(topControlsBar);
+
+if (!hudToggleBtn) {
+  hudToggleBtn = document.createElement("button");
+  hudToggleBtn.id = "hud-toggle-btn";
+  hudToggleBtn.type = "button";
+}
+hudToggleBtn.title = "Esconder/mostrar HUD";
+hudToggleBtn.textContent = "👁";
+Object.assign(hudToggleBtn.style, {
+  width: "36px",
+  height: "36px",
+  borderRadius: "999px",
+  border: "1px solid rgba(255,255,255,0.22)",
+  background: "rgba(24,24,29,0.88)",
+  color: "#f8fafc",
+  fontSize: "15px",
+  cursor: "pointer",
+  backdropFilter: "blur(8px)",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center"
+});
+topControlsBar.appendChild(hudToggleBtn);
 
 // --- TRILHA CALMA SEGURA (LO-FI CHUVA + PIANO SUAVE) + SOM DE IMPRESSORA ---
 const ambientAudio = (() => {
@@ -269,24 +307,23 @@ const ambientAudio = (() => {
   btn.title = "Som ambiente (chuva + piano)";
   btn.textContent = "♪";
   Object.assign(btn.style, {
-    position: "fixed",
-    top: "calc(16px + env(safe-area-inset-top, 0px))",
-    right: "calc(18px + env(safe-area-inset-right, 0px))",
-    zIndex: "40",
     width: "36px",
     height: "36px",
     borderRadius: "999px",
-    border: "1px solid rgba(255,255,255,0.18)",
-    background: "rgba(24,24,29,0.84)",
+    border: "1px solid rgba(255,255,255,0.22)",
+    background: "rgba(24,24,29,0.88)",
     color: "#f8fafc",
     fontSize: "15px",
     cursor: "pointer",
-    backdropFilter: "blur(8px)"
+    backdropFilter: "blur(8px)",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center"
   });
 
   function syncButton() {
     btn.style.opacity = isMuted ? "0.55" : "1";
-    btn.style.borderColor = !started || isMuted ? "rgba(255,255,255,0.18)" : "rgba(125,211,252,0.7)";
+    btn.style.borderColor = !started || isMuted ? "rgba(255,255,255,0.22)" : "rgba(125,211,252,0.75)";
   }
 
   btn.addEventListener("click", (e) => {
@@ -294,7 +331,7 @@ const ambientAudio = (() => {
     toggleMute();
   });
 
-  document.body.appendChild(btn);
+  topControlsBar.appendChild(btn);
 
   const unlockOnce = () => {
     if (!started) start();
@@ -1145,7 +1182,7 @@ function drawOled(statusText, queueCount, pulse = 0) {
   oledCtx.fillStyle = "#94a3b8";
   oledCtx.font = "700 22px monospace";
   oledCtx.textAlign = "left";
-  oledCtx.fillText("LIVE-PRINTER v4.5", 80, 60);
+  oledCtx.fillText("LIVE-PRINTER v4.6", 80, 60);
 
   oledCtx.fillStyle = "#e0f2fe";
   oledCtx.font = "800 46px sans-serif";
@@ -1264,27 +1301,38 @@ const _rendererSize = new THREE.Vector2();
 let lastLayoutMode = "";
 let baseCamPos = new THREE.Vector3();
 
+function reflowHungPhotos() {
+  for (const p of hungPhotos) {
+    const pos = getSlotPosition(p.slotIndex);
+    p.mesh.position.copy(pos);
+    p.mesh.scale.setScalar(isPortraitMode ? 1.15 : 1);
+  }
+}
+
 function applyPortraitLayout(portrait) {
   if (portrait) {
-    // Reestrutura para celular em pé: varal e impressora mais compactos e centralizados
-    lineGroup.position.set(-0.25, 5.18, -2.25);
-    lineGroup.scale.set(0.76, 0.92, 1);
+    // Mais próximo da mesa, varal compacto e props de escritório visíveis sem texto
+    lineGroup.position.set(-0.25, 4.96, -2.2);
+    lineGroup.scale.set(0.84, 0.94, 1);
 
-    printerGroup.position.set(-0.25, DESK_TOP_Y + 0.025, -0.52);
-    printerGroup.scale.setScalar(0.92);
+    printerGroup.position.set(-0.25, DESK_TOP_Y + 0.025, -0.45);
+    printerGroup.scale.setScalar(0.95);
 
     deskGroup.position.set(-0.25, 0, 0);
-    deskGroup.scale.set(0.68, 1, 0.92);
+    deskGroup.scale.set(0.74, 1, 0.94);
 
-    pcGroup.position.set(2.55, DESK_TOP_Y + 0.025, -1.35);
-    pcGroup.scale.setScalar(0.72);
+    pcGroup.position.set(2.85, DESK_TOP_Y + 0.025, -1.35);
+    pcGroup.scale.setScalar(0.78);
     mugGroup.position.set(-2.35, DESK_TOP_Y + 0.025, -0.25);
-    lampGroup.position.set(-2.95, DESK_TOP_Y + 0.025, -1.55);
-    plantGroup.position.set(-3.45, DESK_TOP_Y + 0.01, -0.45);
+    lampGroup.position.set(-3.15, DESK_TOP_Y + 0.025, -1.55);
+    plantGroup.position.set(-3.65, DESK_TOP_Y + 0.01, -0.45);
     notebook.visible = false;
     paperStack.visible = false;
+    artFrame.visible = false;
+    artCanvas.visible = false;
+    shelf.visible = false;
   } else {
-    // Layout original de paisagem (PC / OBS horizontal)
+    // Layout de paisagem (PC / OBS horizontal)
     lineGroup.position.set(-0.25, 4.84, -2.25);
     lineGroup.scale.set(1, 1, 1);
 
@@ -1301,7 +1349,11 @@ function applyPortraitLayout(portrait) {
     plantGroup.position.set(-4.35, DESK_TOP_Y + 0.01, -0.55);
     notebook.visible = true;
     paperStack.visible = true;
+    artFrame.visible = true;
+    artCanvas.visible = true;
+    shelf.visible = true;
   }
+  reflowHungPhotos();
 }
 
 function applyResponsiveCamera(force = false) {
@@ -1317,7 +1369,7 @@ function applyResponsiveCamera(force = false) {
   }
 
   camera.aspect = aspect;
-  camera.fov = isPortraitMode ? 52 : aspect < 1.15 ? 44 : 38;
+  camera.fov = isPortraitMode ? 48 : aspect < 1.15 ? 44 : 38;
   camera.updateProjectionMatrix();
 
   const maxDpr = width < 500 ? 1.5 : 2;
@@ -1336,15 +1388,15 @@ function applyResponsiveCamera(force = false) {
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
 
   if (isPortraitMode) {
-    // Enquadramento vertical focado no varal + impressora + mesa central
-    const boundsW = 6.3;
-    const boundsH = 5.4;
-    const distV = (boundsH * 0.52) / Math.tan(vFov / 2);
-    const distH = (boundsW * 0.54) / Math.tan(hFov / 2);
-    const distance = THREE.MathUtils.clamp(Math.max(distV, distH) + 1.2, 7.5, 22.0);
+    // Aproximação real para deixar fotos e mesa grandes na tela vertical
+    const boundsW = 5.4;
+    const boundsH = 4.6;
+    const distV = (boundsH * 0.5) / Math.tan(vFov / 2);
+    const distH = (boundsW * 0.5) / Math.tan(hFov / 2);
+    const distance = THREE.MathUtils.clamp(Math.max(distV, distH) + 0.6, 5.8, 16.0);
 
-    controls.target.set(-0.25, 3.35, -1.2);
-    baseCamPos.set(-0.25, 3.85, distance);
+    controls.target.set(-0.25, 3.15, -1.1);
+    baseCamPos.set(-0.25, 3.45, distance);
     camera.position.copy(baseCamPos);
     controls.update();
     return;
@@ -1508,10 +1560,10 @@ function makePhotoTexture(item, revealProgress = 1) {
 function getSlotPosition(slotIndex) {
   const row = slotIndex < 4 ? 0 : 1;
   const col = slotIndex % 4;
-  const spreadX = isPortraitMode ? 1.12 : 1.44;
-  const startX = isPortraitMode ? -1.93 : -2.41;
-  const baseY = isPortraitMode ? 5.46 : 5.14;
-  const rowStepY = isPortraitMode ? 1.76 : 1.9;
+  const spreadX = isPortraitMode ? 1.24 : 1.44;
+  const startX = isPortraitMode ? -2.11 : -2.41;
+  const baseY = isPortraitMode ? 5.26 : 5.14;
+  const rowStepY = isPortraitMode ? 1.78 : 1.9;
   return new THREE.Vector3(
     startX + col * spreadX,
     row === 0 ? baseY : baseY - rowStepY,
@@ -1556,7 +1608,7 @@ function spawnPhotoOnLine(item, targetPos) {
 
   const baseTilt = ((slotIndex % 3) - 1) * 0.045;
   card.position.copy(targetPos);
-  card.scale.setScalar(isPortraitMode ? 0.84 : 1);
+  card.scale.setScalar(isPortraitMode ? 1.15 : 1);
   card.rotation.z = baseTilt;
   scene.add(card);
 
@@ -1656,7 +1708,7 @@ function processQueue() {
 
         sheet.position.lerpVectors(liftPos, clearTarget, smooth);
         sheet.position.y += Math.sin(f * Math.PI) * 0.32;
-        const endScale = isPortraitMode ? 0.84 : 1;
+        const endScale = isPortraitMode ? 1.15 : 1;
         sheet.scale.setScalar(THREE.MathUtils.lerp(pScale, endScale, smooth));
         sheet.rotation.set(0, 0, 0);
 
@@ -1739,6 +1791,18 @@ window.__labEmit = (kind = "gift", username = "wzkgg") => {
 };
 
 // --- EVENTOS DO HUD ---
+let hudHidden = false;
+function setHudHidden(hidden) {
+  hudHidden = hidden;
+  document.body.classList.toggle("hud-hidden", hudHidden);
+  hudToggleBtn.textContent = hudHidden ? "🙈" : "👁";
+  [counterEl, queuePillEl, drawerEl, drawerToggleBtn, restorePillEl].forEach((el) => {
+    if (!el) return;
+    el.style.visibility = hudHidden ? "hidden" : "";
+    el.style.pointerEvents = hudHidden ? "none" : "";
+  });
+}
+
 drawerToggleBtn?.addEventListener("click", () => {
   const closed = drawerEl?.classList.toggle("is-closed");
   drawerToggleBtn.classList.toggle("is-open", !closed);
@@ -1765,8 +1829,9 @@ pauseBtn?.addEventListener("click", () => {
   updateHud();
   if (!isPaused) processQueue();
 });
-hudToggleBtn?.addEventListener("click", () => {
-  document.body.classList.toggle("hud-hidden");
+hudToggleBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  setHudHidden(!hudHidden);
 });
 applyHandleBtn?.addEventListener("click", () => {
   const raw = (handleInputEl?.value || "").trim().replace(/^@+/, "");
