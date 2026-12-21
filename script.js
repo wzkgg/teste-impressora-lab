@@ -356,6 +356,19 @@ function syncHudSpacing() {
     counterEl.style.marginRight = `${barWidth + 12}px`;
   }
 
+  if (drawerToggleBtn) {
+    drawerToggleBtn.style.left = isNarrow ? "12px" : "18px";
+    drawerToggleBtn.style.maxWidth = "calc(100vw - 140px)";
+    drawerToggleBtn.style.whiteSpace = "nowrap";
+    drawerToggleBtn.style.overflow = "hidden";
+    drawerToggleBtn.style.textOverflow = "ellipsis";
+  }
+
+  if (drawerEl) {
+    drawerEl.style.left = isNarrow ? "12px" : "18px";
+    drawerEl.style.maxWidth = "calc(100vw - 24px)";
+  }
+
   if (restorePillEl) {
     restorePillEl.style.marginTop = isNarrow ? "12px" : "0px";
     restorePillEl.style.marginLeft = isNarrow ? "4px" : "0px";
@@ -564,7 +577,7 @@ keyLight.shadow.mapSize.set(1024, 1024);
 keyLight.shadow.bias = -0.0005;
 scene.add(keyLight);
 
-const deskLampLight = new THREE.PointLight(0xffcf86, 14, 12, 1.4);
+const deskLampLight = new THREE.PointLight(0xffcf86, 12, 12, 1.4);
 deskLampLight.position.set(-2.9, 3.3, -1.0);
 scene.add(deskLampLight);
 
@@ -572,8 +585,8 @@ const rimLight = new THREE.DirectionalLight(0x7dd3fc, 1.25);
 rimLight.position.set(-3.5, 6.2, -6.5);
 scene.add(rimLight);
 
-const lineGlowLight = new THREE.PointLight(0xfde68a, 8.5, 9.5, 1.55);
-lineGlowLight.position.set(-0.25, 4.4, -1.1);
+const lineGlowLight = new THREE.PointLight(0xfde68a, 5.5, 9.5, 1.65);
+lineGlowLight.position.set(-0.25, 5.3, -1.1);
 scene.add(lineGlowLight);
 
 // --- CHÃO + PAREDE + JANELA ---
@@ -624,7 +637,7 @@ baseboard.position.set(0, 0.18, -6.62);
 scene.add(baseboard);
 
 const windowGroup = new THREE.Group();
-windowGroup.position.set(-0.25, 8.35, -6.62);
+windowGroup.position.set(-0.25, 8.75, -6.62);
 scene.add(windowGroup);
 
 const winFrame = new THREE.Mesh(new THREE.BoxGeometry(4.85, 2.2, 0.14), makeToonMat(0x1f222b));
@@ -660,7 +673,7 @@ const winBarV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.96, 0.05), makeToon
 winBarV.position.z = 0.12;
 windowGroup.add(winBarV);
 
-// --- MATERIAIS DA ESCRIVANINHA DE REFERÊNCIA (ESTILO image_42d5f1.jpg) ---
+// --- MATERIAIS DA ESCRIVANINHA DE REFERÊNCIA ---
 const greyWoodMat = new THREE.MeshStandardMaterial({
   map: createGreyWoodTexture(2, 1),
   roughness: 0.72,
@@ -766,7 +779,7 @@ for (let i = 0; i < drawerCount; i++) {
   const dGroup = new THREE.Group();
   const y = cabH - drawerH / 2 - 0.04 - i * (drawerH + 0.03);
   dGroup.position.set(cabX, y, cabZ);
-  dGroup.userData = { open: false, targetZ: cabZ };
+  dGroup.userData = { open: false, targetOffset: 0 };
 
   const front = new THREE.Mesh(new THREE.BoxGeometry(cabW - 0.12, drawerH - 0.06, 0.08), whiteMat);
   front.position.z = DESK_D / 2 - 0.1;
@@ -817,40 +830,40 @@ const divider = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.96, hutchD - 0.08),
 divider.position.set(0.45, 0.54, 0);
 hutchGroup.add(divider);
 
-// Objetos decorativos da estante
-[-3.2, -2.78].forEach((x) => {
-  const binder = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.72, 0.56), kraftMat);
-  binder.position.set(x, hutchH + 0.36, 0);
+// Objetos decorativos da estante (sem encostar nas bordas/varal)
+[-3.15, -2.73].forEach((x) => {
+  const binder = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.66, 0.52), kraftMat);
+  binder.position.set(x, hutchH + 0.34, -0.05);
   binder.castShadow = true;
   hutchGroup.add(binder);
 });
 
-const clockCase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 24), kraftMat);
+const clockCase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 24), kraftMat);
 clockCase.rotation.x = Math.PI / 2;
-clockCase.position.set(0.75, hutchH + 0.42, 0);
+clockCase.position.set(1.15, hutchH + 0.34, -0.06);
 hutchGroup.add(clockCase);
 
-const clockFace = new THREE.Mesh(new THREE.CircleGeometry(0.19, 24), whiteMat);
-clockFace.position.set(0.75, hutchH + 0.42, 0.075);
+const clockFace = new THREE.Mesh(new THREE.CircleGeometry(0.175, 24), whiteMat);
+clockFace.position.set(1.15, hutchH + 0.34, 0.005);
 hutchGroup.add(clockFace);
 
 for (let i = 0; i < 4; i++) {
   const book = new THREE.Mesh(
-    new THREE.BoxGeometry(1.45, 0.11, 0.62),
+    new THREE.BoxGeometry(1.32, 0.1, 0.54),
     i % 2 === 0 ? whiteMat : new THREE.MeshStandardMaterial({ color: 0xd6d9de })
   );
-  book.position.set(-2.35, 1.13 + i * 0.12, 0);
+  book.position.set(-2.25, 1.12 + i * 0.11, -0.04);
   book.castShadow = true;
   hutchGroup.add(book);
 }
 
-[1.32, 1.82].forEach((x) => {
-  const spk = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.52, 0.36), whiteMat);
-  spk.position.set(x, 1.34, 0);
+[1.12, 1.56].forEach((x) => {
+  const spk = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.48, 0.34), whiteMat);
+  spk.position.set(x, 1.31, -0.04);
   hutchGroup.add(spk);
 });
 
-// --- MONITOR COM RELÓGIO DINÂMICO (REFERÊNCIA 8:31 -> HORA REAL) ---
+// --- MONITOR COM RELÓGIO DINÂMICO ---
 const clockCanvas = document.createElement("canvas");
 clockCanvas.width = 640;
 clockCanvas.height = 360;
@@ -916,7 +929,7 @@ pcGroup.add(mouse);
 
 // --- PROPS (CANECA, LUMINÁRIA, PLANTA, VASO) ---
 const mugGroup = new THREE.Group();
-mugGroup.position.set(-2.65, DESK_TOP_Y + TOP_T / 2, -0.45);
+mugGroup.position.set(-2.65, DESK_TOP_Y + TOP_T / 2, -0.28);
 deskGroup.add(mugGroup);
 
 const mugBody = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.42, 24), whiteMat);
@@ -946,22 +959,23 @@ for (let i = 0; i < 3; i++) {
 }
 
 const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 0.48, 20), terracottaMat);
-vase.position.set(3.55, DESK_TOP_Y + TOP_T / 2 + 0.24, -1.45);
+vase.position.set(3.55, DESK_TOP_Y + TOP_T / 2 + 0.24, -1.25);
 vase.castShadow = true;
 addOutline(vase, 1.03);
 deskGroup.add(vase);
 
+// Planta apoiada firme sobre o tampo (sem flutuar na quina)
 const plantGroup = new THREE.Group();
-plantGroup.position.set(-4.35, DESK_TOP_Y + TOP_T / 2, -0.55);
+plantGroup.position.set(-3.78, DESK_TOP_Y + TOP_T / 2, -0.32);
 deskGroup.add(plantGroup);
-const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.42, 20), terracottaMat);
-pot.position.y = 0.21;
+const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.4, 20), terracottaMat);
+pot.position.y = 0.2;
 addOutline(pot, 1.03);
 plantGroup.add(pot);
 [
-  [0, 0.58, 0, 0.24],
-  [-0.14, 0.5, 0.08, 0.18],
-  [0.14, 0.52, -0.06, 0.19]
+  [0, 0.54, 0, 0.22],
+  [-0.13, 0.47, 0.07, 0.16],
+  [0.13, 0.49, -0.06, 0.17]
 ].forEach(([lx, ly, lz, r]) => {
   const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), makeToonMat(0x2f6f4e));
   leaf.position.set(lx, ly, lz);
@@ -970,7 +984,7 @@ plantGroup.add(pot);
 });
 
 const lampGroup = new THREE.Group();
-lampGroup.position.set(-3.55, DESK_TOP_Y + TOP_T / 2, -1.75);
+lampGroup.position.set(-3.38, DESK_TOP_Y + TOP_T / 2, -1.32);
 deskGroup.add(lampGroup);
 
 const lampMatSmooth = new THREE.MeshStandardMaterial({
@@ -980,71 +994,71 @@ const lampMatSmooth = new THREE.MeshStandardMaterial({
   side: THREE.DoubleSide
 });
 
-const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.09, 36), lampMatSmooth);
-lampBase.position.y = 0.045;
+const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.08, 36), lampMatSmooth);
+lampBase.position.y = 0.04;
 lampBase.castShadow = true;
 lampGroup.add(lampBase);
 
-const baseSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 0.12, 24), lampMatSmooth);
-baseSocket.position.y = 0.12;
+const baseSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.1, 24), lampMatSmooth);
+baseSocket.position.y = 0.1;
 lampGroup.add(baseSocket);
 
-const startArm = new THREE.Vector3(0, 0.14, 0);
-const jointPos = new THREE.Vector3(0.34, 1.34, 0.16);
+const startArm = new THREE.Vector3(0, 0.12, 0);
+const jointPos = new THREE.Vector3(0.24, 0.88, 0.12);
 const armVec = new THREE.Vector3().subVectors(jointPos, startArm);
 const armLen = armVec.length();
 
-const lampArm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.036, armLen, 24), metalMat);
+const lampArm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, armLen, 24), metalMat);
 lampArm1.position.copy(startArm).addScaledVector(armVec, 0.5);
 lampArm1.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), armVec.clone().normalize());
 lampArm1.castShadow = true;
 lampGroup.add(lampArm1);
 
-const lampJoint = new THREE.Mesh(new THREE.SphereGeometry(0.068, 24, 24), lampMatSmooth);
+const lampJoint = new THREE.Mesh(new THREE.SphereGeometry(0.06, 24, 24), lampMatSmooth);
 lampJoint.position.copy(jointPos);
 lampGroup.add(lampJoint);
 
 const headPivot = new THREE.Group();
 headPivot.position.copy(jointPos);
-headPivot.rotation.set(0.32, 0.35, -0.78);
+headPivot.rotation.set(0.26, 0.3, -0.72);
 lampGroup.add(headPivot);
 
 const shadePoints = [
-  new THREE.Vector2(0.055, 0.0),
-  new THREE.Vector2(0.11, -0.04),
-  new THREE.Vector2(0.28, -0.34),
-  new THREE.Vector2(0.25, -0.36),
-  new THREE.Vector2(0.095, -0.08),
-  new THREE.Vector2(0.045, -0.02)
+  new THREE.Vector2(0.05, 0.0),
+  new THREE.Vector2(0.1, -0.04),
+  new THREE.Vector2(0.24, -0.28),
+  new THREE.Vector2(0.21, -0.3),
+  new THREE.Vector2(0.085, -0.07),
+  new THREE.Vector2(0.04, -0.02)
 ];
 const lampHead = new THREE.Mesh(new THREE.LatheGeometry(shadePoints, 36), lampMatSmooth);
-lampHead.position.set(0.18, 0.08, 0);
-lampHead.rotation.z = -0.38;
+lampHead.position.set(0.15, 0.06, 0);
+lampHead.rotation.z = -0.34;
 lampHead.castShadow = true;
 headPivot.add(lampHead);
 
-// --- VARAL ---
+// --- VARAL (SEM HALO DE BRILHO, ALINHADO ACIMA DA ESTANTE) ---
 const lineGroup = new THREE.Group();
-lineGroup.position.set(-0.25, 4.95, -1.78);
+lineGroup.position.set(-0.25, 5.75, -1.78);
 scene.add(lineGroup);
 
 const poleMat = makeToonMat(0x2d323b);
 [-2.85, 2.85].forEach((x) => {
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 3.85, 18), poleMat);
-  pole.position.set(x, -0.95, 0);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.45, 18), poleMat);
+  pole.position.set(x, -0.35, 0);
   pole.castShadow = true;
   addOutline(pole, 1.06);
   lineGroup.add(pole);
 
   const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 18), brassMat);
-  cap.position.set(x, 1.02, 0);
+  cap.position.set(x, 0.9, 0);
   lineGroup.add(cap);
 });
 
 const wireMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
 const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
 
-[0.85, -1.18].forEach((yBase, rowIdx) => {
+[0.56, -0.95].forEach((yBase, rowIdx) => {
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-2.85, yBase, 0),
     new THREE.Vector3(-1.4, yBase - 0.14, 0.07),
@@ -1056,8 +1070,8 @@ const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
   if (rowIdx === 1) {
     for (let i = 1; i <= 6; i++) {
       const pt = curve.getPoint(i / 7);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 14), bulbMat);
-      bulb.position.set(pt.x, pt.y - 0.1, pt.z + 0.03);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 14), bulbMat);
+      bulb.position.set(pt.x, pt.y - 0.09, pt.z + 0.03);
       lineGroup.add(bulb);
     }
   }
@@ -1255,10 +1269,10 @@ function makePhotoTexture(item, revealProgress = 1) {
 function getSlotPosition(slotIndex) {
   const row = slotIndex < 4 ? 0 : 1;
   const col = slotIndex % 4;
-  const spreadX = isPortraitMode ? 0.98 : 1.44;
-  const startX = isPortraitMode ? -1.47 : -2.41;
-  const baseY = isPortraitMode ? 5.26 : 5.22;
-  const rowStepY = isPortraitMode ? 1.78 : 1.88;
+  const spreadX = isPortraitMode ? 0.96 : 1.42;
+  const startX = isPortraitMode ? -1.44 : -2.38;
+  const baseY = isPortraitMode ? 5.88 : 5.82;
+  const rowStepY = isPortraitMode ? 1.42 : 1.48;
   return new THREE.Vector3(
     startX + col * spreadX,
     row === 0 ? baseY : baseY - rowStepY,
@@ -1269,7 +1283,7 @@ function getSlotPosition(slotIndex) {
 function reflowHungPhotos() {
   for (const p of hungPhotos) {
     p.mesh.position.copy(getSlotPosition(p.slotIndex));
-    p.mesh.scale.setScalar(isPortraitMode ? 0.96 : 1);
+    p.mesh.scale.setScalar(isPortraitMode ? 0.92 : 0.96);
   }
 }
 
@@ -1299,7 +1313,7 @@ function spawnPhotoOnLine(item, targetPos) {
 
   const baseTilt = ((slotIndex % 3) - 1) * 0.025;
   card.position.copy(targetPos);
-  card.scale.setScalar(isPortraitMode ? 0.96 : 1);
+  card.scale.setScalar(isPortraitMode ? 0.92 : 0.96);
   card.rotation.z = baseTilt;
   scene.add(card);
 
@@ -1376,7 +1390,7 @@ function processQueue() {
         const smooth = f * f * (3 - 2 * f);
         sheet.position.lerpVectors(liftPos, clearTarget, smooth);
         sheet.position.y += Math.sin(f * Math.PI) * 0.32;
-        sheet.scale.setScalar(THREE.MathUtils.lerp(pScale, isPortraitMode ? 0.96 : 1, smooth));
+        sheet.scale.setScalar(THREE.MathUtils.lerp(pScale, isPortraitMode ? 0.92 : 0.96, smooth));
         if (f < 1) requestAnimationFrame(flyStep);
         else {
           scene.remove(sheet);
@@ -1408,7 +1422,7 @@ renderer.domElement.addEventListener("pointerdown", (ev) => {
   if (hits.length > 0) {
     const drawer = hits[0].object.parent;
     drawer.userData.open = !drawer.userData.open;
-    drawer.userData.targetZ = drawer.userData.open ? cabZ + 0.52 : cabZ;
+    drawer.userData.targetOffset = drawer.userData.open ? 0.52 : 0;
   }
 });
 
@@ -1433,14 +1447,14 @@ const baseCamPos = new THREE.Vector3();
 
 function applyPortraitLayout(portrait) {
   if (portrait) {
-    lineGroup.position.set(-0.25, 5.02, -1.72);
+    lineGroup.position.set(-0.25, 5.75, -1.72);
     lineGroup.scale.set(0.84, 0.94, 1);
     printerGroup.position.set(-0.35, DESK_TOP_Y + TOP_T / 2 + 0.02, -0.35);
     printerGroup.scale.setScalar(0.88);
     deskGroup.position.set(-0.25, 0, 0);
     deskGroup.scale.set(0.82, 1, 0.96);
   } else {
-    lineGroup.position.set(-0.25, 4.95, -1.78);
+    lineGroup.position.set(-0.25, 5.75, -1.78);
     lineGroup.scale.set(1, 1, 1);
     printerGroup.position.set(-1.35, DESK_TOP_Y + TOP_T / 2 + 0.02, -0.35);
     printerGroup.scale.setScalar(0.72);
@@ -1482,8 +1496,8 @@ function applyResponsiveCamera(force = false) {
     const distV = 2.3 / Math.tan(vFov / 2);
     const distH = 2.7 / Math.tan(hFov / 2);
     const distance = THREE.MathUtils.clamp(Math.max(distV, distH) + 0.6, 5.8, 16.0);
-    controls.target.set(-0.25, 3.15, -1.1);
-    baseCamPos.set(-0.25, 3.45, distance);
+    controls.target.set(-0.25, 3.35, -1.1);
+    baseCamPos.set(-0.25, 3.65, distance);
     camera.position.copy(baseCamPos);
     controls.update();
     return;
@@ -1493,7 +1507,7 @@ function applyResponsiveCamera(force = false) {
   const distV = (heroSize.y * 0.5 * padding) / Math.tan(vFov / 2);
   const distH = (heroSize.x * 0.5 * padding) / Math.tan(hFov / 2);
   const distance = THREE.MathUtils.clamp(Math.max(distV, distH) + heroSize.z * 0.3, 6.0, 26.0);
-  const targetY = heroCenter.y - 0.12;
+  const targetY = heroCenter.y + 0.15;
   controls.target.set(heroCenter.x - 0.25, targetY, -1.35);
   baseCamPos.set(heroCenter.x - 0.12, targetY + 0.65, distance);
   camera.position.copy(baseCamPos);
@@ -1642,7 +1656,8 @@ function animate() {
   updateMonitorClock();
 
   for (const d of drawers) {
-    d.position.z += (d.userData.targetZ - d.position.z) * 0.14;
+    const desiredZ = cabZ + d.userData.targetOffset;
+    d.position.z += (desiredZ - d.position.z) * 0.14;
   }
 
   if (isPrinting) {
