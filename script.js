@@ -553,8 +553,7 @@ function makeExtrude(w, d, h, r, bevel, mat, outline = true) {
 // --- TEXTURAS PROCEDURAIS ---
 function createGreyWoodTexture(repeatX = 2, repeatY = 1) {
   const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 512;
+  c.width = c.height = 512;
   const ctx = c.getContext("2d");
   ctx.fillStyle = "#8a8d93";
   ctx.fillRect(0, 0, 512, 512);
@@ -825,6 +824,87 @@ windowGroup.add(rainLines);
 const winBarV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.76, 0.05), makeToonMat(0x1f222b));
 winBarV.position.z = 0.12;
 windowGroup.add(winBarV);
+
+// --- QUADRO DE PAREDE (MOLDURA PRETA + PASSE-PARTOUT + FIO) ---
+const wallFrameGroup = new THREE.Group();
+wallFrameGroup.position.set(3.8, 6.05, -6.62);
+scene.add(wallFrameGroup);
+
+const FRAME_W = 2.85;
+const FRAME_H = 3.45;
+const FRAME_T = 0.14;
+const FRAME_D = 0.14;
+
+const shadowCanvas = document.createElement("canvas");
+shadowCanvas.width = 256;
+shadowCanvas.height = 256;
+const sCtx = shadowCanvas.getContext("2d");
+sCtx.fillStyle = "rgba(0,0,0,0.42)";
+sCtx.fillRect(18, 22, 220, 218);
+sCtx.filter = "blur(14px)";
+const frameShadowTex = new THREE.CanvasTexture(shadowCanvas);
+const frameShadow = new THREE.Mesh(
+  new THREE.PlaneGeometry(FRAME_W + 0.35, FRAME_H + 0.35),
+  new THREE.MeshBasicMaterial({ map: frameShadowTex, transparent: true, depthWrite: false })
+);
+frameShadow.position.set(0.08, -0.08, -0.07);
+wallFrameGroup.add(frameShadow);
+
+const frameMat = makeToonMat(0x181a1f);
+const topBar = new THREE.Mesh(new THREE.BoxGeometry(FRAME_W + FRAME_T * 2, FRAME_T, FRAME_D), frameMat);
+topBar.position.set(0, FRAME_H / 2 + FRAME_T / 2, 0);
+const botBar = topBar.clone();
+botBar.position.y = -FRAME_H / 2 - FRAME_T / 2;
+
+const leftBar = new THREE.Mesh(new THREE.BoxGeometry(FRAME_T, FRAME_H, FRAME_D), frameMat);
+leftBar.position.set(-FRAME_W / 2 - FRAME_T / 2, 0, 0);
+const rightBar = leftBar.clone();
+rightBar.position.x = FRAME_W / 2 + FRAME_T / 2;
+
+[topBar, botBar, leftBar, rightBar].forEach((bar) => {
+  bar.castShadow = true;
+  addOutline(bar, 1.02);
+  wallFrameGroup.add(bar);
+});
+
+const matBoard = new THREE.Mesh(
+  new THREE.BoxGeometry(FRAME_W, FRAME_H, 0.04),
+  new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.85 })
+);
+matBoard.position.z = -0.02;
+wallFrameGroup.add(matBoard);
+
+const artMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const artPlane = new THREE.Mesh(new THREE.PlaneGeometry(FRAME_W - 0.62, FRAME_H - 0.72), artMat);
+artPlane.position.z = 0.008;
+wallFrameGroup.add(artPlane);
+
+const hangerMat = new THREE.LineBasicMaterial({ color: 0x181a1f });
+const hangerGeo = new THREE.BufferGeometry().setFromPoints([
+  new THREE.Vector3(-0.75, FRAME_H / 2 + FRAME_T, 0.02),
+  new THREE.Vector3(0, FRAME_H / 2 + FRAME_T + 0.34, 0.02),
+  new THREE.Vector3(0.75, FRAME_H / 2 + FRAME_T, 0.02)
+]);
+wallFrameGroup.add(new THREE.Line(hangerGeo, hangerMat));
+
+const textureLoader = new THREE.TextureLoader();
+function setWallFrameImage(imageUrl) {
+  if (!imageUrl) return;
+  textureLoader.load(
+    imageUrl,
+    (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      artMat.map?.dispose();
+      artMat.map = tex;
+      artMat.needsUpdate = true;
+    },
+    undefined,
+    () => {}
+  );
+}
+
+const wallFrameQuery = new URLSearchParams(window.location.search).get("frame");
+setWallFrameImage(wallFrameQuery || "./quadro-parede.jpg");
 
 // --- MATERIAIS DA ESCRIVANINHA ---
 const greyWoodMat = new THREE.MeshStandardMaterial({
@@ -1715,6 +1795,8 @@ function applyPortraitLayout(portrait) {
     printerGroup.scale.setScalar(0.88);
     deskGroup.position.set(-0.25, 0, 0);
     deskGroup.scale.set(0.82, 1, 0.96);
+    wallFrameGroup.position.set(2.55, 6.05, -6.62);
+    wallFrameGroup.scale.setScalar(0.72);
   } else {
     lineGroup.position.set(-0.25, 6.18, -1.95);
     lineGroup.scale.set(1, 1, 1);
@@ -1722,6 +1804,8 @@ function applyPortraitLayout(portrait) {
     printerGroup.scale.setScalar(0.72);
     deskGroup.position.set(0, 0, 0);
     deskGroup.scale.set(1, 1, 1);
+    wallFrameGroup.position.set(3.8, 6.05, -6.62);
+    wallFrameGroup.scale.setScalar(1);
   }
   reflowHungPhotos();
 }
@@ -1814,6 +1898,9 @@ function connectLabServer() {
       const msg = JSON.parse(ev.data);
       if (msg.type === "TARGET_USER_STATUS" && msg.username && handleInputEl) {
         handleInputEl.value = msg.username.startsWith("@") ? msg.username : `@${msg.username}`;
+      }
+      if (msg.type === "SET_WALL_FRAME" && msg.url) {
+        setWallFrameImage(msg.url);
       }
       if (msg.type === "LIVE_PRINTER_EVENT") {
         const avatarImg = await loadAvatarImage(msg.avatarUrl);
