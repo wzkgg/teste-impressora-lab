@@ -17,25 +17,29 @@ const statusLineEl = document.getElementById("status-line");
 const testPrintBtn = document.getElementById("test-print-btn");
 const clearQueueBtn = document.getElementById("clear-queue-btn");
 
-// Garante que não sobra faixa/vazamento nem borda roxa na viewport
+// Garante que não sobra faixa/vazamento nem borda roxa (topo, base ou laterais)
 document.documentElement.style.background = "#222430";
-document.documentElement.style.border = "none";
-document.documentElement.style.outline = "none";
+document.documentElement.style.border = "0";
+document.documentElement.style.outline = "0";
+document.documentElement.style.boxShadow = "none";
 document.body.style.margin = "0";
 document.body.style.padding = "0";
 document.body.style.overflow = "hidden";
 document.body.style.background = "#222430";
-document.body.style.border = "none";
-document.body.style.outline = "none";
+document.body.style.border = "0";
+document.body.style.outline = "0";
+document.body.style.boxShadow = "none";
 if (container) {
   container.style.position = "fixed";
   container.style.inset = "0";
   container.style.left = "0";
+  container.style.top = "0";
   container.style.width = "100vw";
   container.style.height = "100dvh";
   container.style.background = "#222430";
-  container.style.border = "none";
-  container.style.outline = "none";
+  container.style.border = "0";
+  container.style.outline = "0";
+  container.style.boxShadow = "none";
 }
 
 // --- CONTROLES DO TOPO (OLHO + MÚSICA SEM SOBREPOR) ---
@@ -374,13 +378,13 @@ function syncHudSpacing() {
   if (drawerEl) {
     drawerEl.style.left = isNarrow ? "12px" : "18px";
     drawerEl.style.maxWidth = "calc(100vw - 24px)";
-    drawerEl.style.borderLeft = "none";
+    drawerEl.style.border = "0";
   }
 
   if (restorePillEl) {
     restorePillEl.style.marginTop = isNarrow ? "12px" : "0px";
     restorePillEl.style.marginLeft = isNarrow ? "4px" : "0px";
-    restorePillEl.style.borderLeft = "none";
+    restorePillEl.style.border = "0";
   }
 }
 
@@ -577,7 +581,6 @@ function createClockFaceTexture() {
     ctx.stroke();
   }
 
-  // Ponteiros
   ctx.strokeStyle = "#1f232b";
   ctx.lineWidth = 9;
   ctx.lineCap = "round";
@@ -695,18 +698,18 @@ baseboard.position.set(0, 0.18, -6.62);
 scene.add(baseboard);
 
 const windowGroup = new THREE.Group();
-windowGroup.position.set(-0.25, 9.0, -6.62);
+windowGroup.position.set(-0.25, 8.55, -6.62);
 scene.add(windowGroup);
 
-const winFrame = new THREE.Mesh(new THREE.BoxGeometry(4.85, 2.2, 0.14), makeToonMat(0x1f222b));
+const winFrame = new THREE.Mesh(new THREE.BoxGeometry(4.85, 2.0, 0.14), makeToonMat(0x1f222b));
 windowGroup.add(winFrame);
 
 const winSill = new THREE.Mesh(new THREE.BoxGeometry(5.15, 0.14, 0.34), makeToonMat(0x2b303a));
-winSill.position.set(0, -1.14, 0.1);
+winSill.position.set(0, -1.04, 0.1);
 windowGroup.add(winSill);
 
 const winCity = new THREE.Mesh(
-  new THREE.PlaneGeometry(4.58, 1.94),
+  new THREE.PlaneGeometry(4.58, 1.74),
   new THREE.MeshBasicMaterial({ map: createWindowCityTexture() })
 );
 winCity.position.z = 0.08;
@@ -717,7 +720,7 @@ const rainCount = 48;
 const rainPositions = new Float32Array(rainCount * 3);
 for (let i = 0; i < rainCount; i++) {
   rainPositions[i * 3] = (Math.random() - 0.5) * 4.4;
-  rainPositions[i * 3 + 1] = (Math.random() - 0.5) * 1.7;
+  rainPositions[i * 3 + 1] = (Math.random() - 0.5) * 1.5;
   rainPositions[i * 3 + 2] = 0.11;
 }
 rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3));
@@ -727,7 +730,7 @@ const rainLines = new THREE.Points(
 );
 windowGroup.add(rainLines);
 
-const winBarV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.96, 0.05), makeToonMat(0x1f222b));
+const winBarV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.76, 0.05), makeToonMat(0x1f222b));
 winBarV.position.z = 0.12;
 windowGroup.add(winBarV);
 
@@ -884,7 +887,7 @@ const divider = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.96, hutchD - 0.08),
 divider.position.set(0.45, 0.54, 0);
 hutchGroup.add(divider);
 
-// 1) Pastas kraft afastadas do poste esquerdo do varal
+// Pastas kraft afastadas do poste esquerdo do varal
 [-2.55, -2.13].forEach((x) => {
   const binder = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.66, 0.52), kraftMat);
   binder.position.set(x, hutchH + 0.34, -0.06);
@@ -892,20 +895,20 @@ hutchGroup.add(divider);
   hutchGroup.add(binder);
 });
 
-// 4) Rádio retrô no topo da estante
+// Rádio retrô sólido (sem grelha oca)
 const retroRadio = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.34), kraftMat);
 retroRadio.position.set(-1.32, hutchH + 0.22, -0.08);
 retroRadio.castShadow = true;
 hutchGroup.add(retroRadio);
 
 const radioGrille = new THREE.Mesh(
-  new THREE.BoxGeometry(0.42, 0.24, 0.04),
-  new THREE.MeshBasicMaterial({ color: 0x3b2f26 })
+  new THREE.BoxGeometry(0.44, 0.24, 0.05),
+  new THREE.MeshStandardMaterial({ color: 0x3b2f26, roughness: 0.85 })
 );
-radioGrille.position.set(-1.32, hutchH + 0.22, 0.1);
+radioGrille.position.set(-1.32, hutchH + 0.22, 0.095);
 hutchGroup.add(radioGrille);
 
-// 2) Relógio redondo recuado com ponteiros
+// Relógio redondo recuado com ponteiros
 const clockCase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 24), kraftMat);
 clockCase.rotation.x = Math.PI / 2;
 clockCase.position.set(1.15, hutchH + 0.26, -0.22);
@@ -998,9 +1001,9 @@ mouse.position.set(1.22, 0.035, 0.78);
 addOutline(mouse, 1.03);
 pcGroup.add(mouse);
 
-// --- PROPS ---
+// --- PROPS (CANECA AFASTADA, LUMINÁRIA COM MARGEM, PLANTA, VASO) ---
 const mugGroup = new THREE.Group();
-mugGroup.position.set(-2.65, DESK_TOP_Y + TOP_T / 2, -0.28);
+mugGroup.position.set(-2.95, DESK_TOP_Y + TOP_T / 2, 0.08);
 deskGroup.add(mugGroup);
 
 const mugBody = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.42, 24), whiteMat);
@@ -1054,7 +1057,7 @@ plantGroup.add(pot);
 });
 
 const lampGroup = new THREE.Group();
-lampGroup.position.set(-3.38, DESK_TOP_Y + TOP_T / 2, -1.32);
+lampGroup.position.set(-3.26, DESK_TOP_Y + TOP_T / 2, -1.25);
 deskGroup.add(lampGroup);
 
 const lampMatSmooth = new THREE.MeshStandardMaterial({
@@ -1107,13 +1110,18 @@ lampHead.rotation.z = -0.34;
 lampHead.castShadow = true;
 headPivot.add(lampHead);
 
-// --- 2) VARAL SUBIDO E RECUADO ---
+// --- VARAL COM BASES DE APOIO NO TOPO DA ESTANTE ---
 const lineGroup = new THREE.Group();
-lineGroup.position.set(-0.25, 6.0, -1.95);
+lineGroup.position.set(-0.25, 6.18, -1.95);
 scene.add(lineGroup);
 
 const poleMat = makeToonMat(0x2d323b);
 [-2.85, 2.85].forEach((x) => {
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.08, 18), poleMat);
+  foot.position.set(x, -1.55, 0);
+  foot.castShadow = true;
+  lineGroup.add(foot);
+
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.45, 18), poleMat);
   pole.position.set(x, -0.35, 0);
   pole.castShadow = true;
@@ -1128,7 +1136,7 @@ const poleMat = makeToonMat(0x2d323b);
 const wireMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
 const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
 
-[0.56, -0.95].forEach((yBase, rowIdx) => {
+[0.56, -0.82].forEach((yBase, rowIdx) => {
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-2.85, yBase, 0),
     new THREE.Vector3(-1.4, yBase - 0.14, 0.07),
@@ -1149,7 +1157,7 @@ const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
 
 // --- IMPRESSORA + OLED ---
 const printerGroup = new THREE.Group();
-printerGroup.position.set(-1.35, DESK_TOP_Y + TOP_T / 2 + 0.02, -0.35);
+printerGroup.position.set(-1.18, DESK_TOP_Y + TOP_T / 2 + 0.02, -0.45);
 printerGroup.scale.setScalar(0.72);
 scene.add(printerGroup);
 
@@ -1340,8 +1348,8 @@ function getSlotPosition(slotIndex) {
   const col = slotIndex % 4;
   const spreadX = isPortraitMode ? 0.96 : 1.42;
   const startX = isPortraitMode ? -1.44 : -2.38;
-  const baseY = isPortraitMode ? 6.13 : 6.07;
-  const rowStepY = isPortraitMode ? 1.42 : 1.48;
+  const baseY = isPortraitMode ? 6.31 : 6.25;
+  const rowStepY = isPortraitMode ? 1.34 : 1.38;
   return new THREE.Vector3(
     startX + col * spreadX,
     row === 0 ? baseY : baseY - rowStepY,
@@ -1516,16 +1524,16 @@ const baseCamPos = new THREE.Vector3();
 
 function applyPortraitLayout(portrait) {
   if (portrait) {
-    lineGroup.position.set(-0.25, 6.0, -1.88);
+    lineGroup.position.set(-0.25, 6.18, -1.88);
     lineGroup.scale.set(0.84, 0.94, 1);
     printerGroup.position.set(-0.35, DESK_TOP_Y + TOP_T / 2 + 0.02, -0.35);
     printerGroup.scale.setScalar(0.88);
     deskGroup.position.set(-0.25, 0, 0);
     deskGroup.scale.set(0.82, 1, 0.96);
   } else {
-    lineGroup.position.set(-0.25, 6.0, -1.95);
+    lineGroup.position.set(-0.25, 6.18, -1.95);
     lineGroup.scale.set(1, 1, 1);
-    printerGroup.position.set(-1.35, DESK_TOP_Y + TOP_T / 2 + 0.02, -0.35);
+    printerGroup.position.set(-1.18, DESK_TOP_Y + TOP_T / 2 + 0.02, -0.45);
     printerGroup.scale.setScalar(0.72);
     deskGroup.position.set(0, 0, 0);
     deskGroup.scale.set(1, 1, 1);
@@ -1739,7 +1747,7 @@ function animate() {
   const posAttr = rainGeo.getAttribute("position");
   for (let i = 0; i < rainCount; i++) {
     let y = posAttr.getY(i) - 0.032;
-    if (y < -0.85) y = 0.85;
+    if (y < -0.75) y = 0.75;
     posAttr.setY(i, y);
   }
   posAttr.needsUpdate = true;
