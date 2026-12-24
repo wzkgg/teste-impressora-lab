@@ -205,7 +205,7 @@ const printerAudio = (() => {
   return { playPass };
 })();
 
-// --- CENA 3D (MADEIRA QUENTE + FOLHA LARGA) ---
+// --- CENA 3D (MADEIRA QUENTE + FOLHA ESTENDIDA) ---
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b120c);
 
@@ -249,7 +249,7 @@ function createWarmWoodTexture() {
 }
 
 const woodWall = new THREE.Mesh(
-  new THREE.PlaneGeometry(26, 19),
+  new THREE.PlaneGeometry(28, 22),
   new THREE.MeshBasicMaterial({ map: createWarmWoodTexture() })
 );
 woodWall.position.set(0, 1.5, -1.75);
@@ -265,12 +265,12 @@ const trimMat = new THREE.MeshStandardMaterial({ color: 0x525d6d, metalness: 0.6
 
 const RAIL_X = 2.54;
 [-RAIL_X, RAIL_X].forEach((x) => {
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.38, 9.8, 0.44), railMat);
-  rail.position.set(x, -0.45, -0.12);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.38, 14.5, 0.44), railMat);
+  rail.position.set(x, -1.8, -0.12);
   feedGroup.add(rail);
 
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 9.6, 0.48), trimMat);
-  trim.position.set(x > 0 ? x - 0.19 : x + 0.19, -0.45, -0.1);
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 14.3, 0.48), trimMat);
+  trim.position.set(x > 0 ? x - 0.19 : x + 0.19, -1.8, -0.1);
   feedGroup.add(trim);
 });
 
@@ -281,7 +281,7 @@ gantryGroup.position.set(0, 2.95, 0.38);
 feedGroup.add(gantryGroup);
 
 const gantryBody = new THREE.Mesh(
-  new THREE.BoxGeometry(5.68, 0.64, 0.74),
+  new THREE.BoxGeometry(5.68, 0.68, 0.82),
   new THREE.MeshStandardMaterial({ color: 0x14161c, metalness: 0.35, roughness: 0.45 })
 );
 gantryGroup.add(gantryBody);
@@ -291,11 +291,11 @@ const rod = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.22 })
 );
 rod.rotation.z = Math.PI / 2;
-rod.position.set(0, -0.26, 0.38);
+rod.position.set(0, -0.26, 0.42);
 gantryGroup.add(rod);
 
 const printHeadGroup = new THREE.Group();
-printHeadGroup.position.set(0, -0.28, 0.44);
+printHeadGroup.position.set(0, -0.28, 0.48);
 gantryGroup.add(printHeadGroup);
 
 const headHousing = new THREE.Mesh(
@@ -344,21 +344,30 @@ function createRealPaperTexture() {
 
 const feedPaperTex = createRealPaperTexture();
 const PAPER_WIDTH = 4.72;
-const PAPER_HEIGHT = 9.4;
-const feedPaperGeo = new THREE.PlaneGeometry(PAPER_WIDTH, PAPER_HEIGHT, 1, 24);
+const PAPER_HEIGHT = 16.5;
+const feedPaperGeo = new THREE.PlaneGeometry(PAPER_WIDTH, PAPER_HEIGHT, 1, 32);
 const feedPaperBase = feedPaperGeo.attributes.position.array.slice();
 const feedPaper = new THREE.Mesh(
   feedPaperGeo,
   new THREE.MeshBasicMaterial({ map: feedPaperTex })
 );
-feedPaper.position.set(0, -0.45, -0.02);
+// Estende bastante pra cima (escondido atrás da barra) e pra baixo
+feedPaper.position.set(0, -2.5, -0.04);
 feedGroup.add(feedPaper);
 
-const bottomMask = new THREE.Mesh(
-  new THREE.BoxGeometry(5.95, 1.5, 0.5),
+// Tampa traseira de madeira para esconder o topo do papel caso a câmera incline
+const topCover = new THREE.Mesh(
+  new THREE.BoxGeometry(5.95, 2.2, 0.25),
   new THREE.MeshBasicMaterial({ color: 0x1b120c })
 );
-bottomMask.position.set(0, -5.3, 0.14);
+topCover.position.set(0, 4.55, 0.02);
+feedGroup.add(topCover);
+
+const bottomMask = new THREE.Mesh(
+  new THREE.BoxGeometry(5.95, 2.6, 0.55),
+  new THREE.MeshBasicMaterial({ color: 0x1b120c })
+);
+bottomMask.position.set(0, -6.1, 0.16);
 feedGroup.add(bottomMask);
 
 const feedCardsGroup = new THREE.Group();
@@ -385,15 +394,14 @@ function drawAvatarFallback(ctx, x, y, size, handle, accent) {
   ctx.fillStyle = "#1e293b";
   ctx.fillRect(x, y, size, size);
   ctx.strokeStyle = accent;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 5;
   ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
   const letra = String(handle || "V").replace(/^@/, "").charAt(0).toUpperCase() || "V";
   ctx.fillStyle = "#f8fafc";
-  ctx.font = "900 64px sans-serif";
+  ctx.font = "900 96px sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(letra, x + size / 2, y + size / 2 + 2);
-  ctx.textAlign = "left";
+  ctx.fillText(letra, x + size / 2, y + size / 2 + 4);
   ctx.textBaseline = "alphabetic";
 }
 
@@ -414,7 +422,7 @@ function renderCardTexture(entry) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.strokeStyle = cfg.borderColor;
-  ctx.lineWidth = isLegend ? 16 : 10;
+  ctx.lineWidth = isLegend ? 18 : 11;
   ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
 
   if (isLegend) {
@@ -426,14 +434,16 @@ function renderCardTexture(entry) {
     }
   }
 
-  // Apenas foto de perfil + @username (sem avisar o que a pessoa fez)
-  const avSize = Math.min(156, canvas.height - 56);
-  const avX = 32;
-  const avY = Math.round((canvas.height - avSize) / 2);
+  // Layout vertical: foto de perfil em cima, @usuario embaixo
+  const pad = 28;
+  const textAreaH = 74;
+  const avSize = Math.min(canvas.width - pad * 2, canvas.height - pad * 2 - textAreaH - 12);
+  const avX = Math.round((canvas.width - avSize) / 2);
+  const avY = pad;
 
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(avX, avY, avSize, avSize, 26);
+  ctx.roundRect(avX, avY, avSize, avSize, 32);
   ctx.clip();
   if (item.avatarImg) {
     ctx.drawImage(item.avatarImg, avX, avY, avSize, avSize);
@@ -444,9 +454,9 @@ function renderCardTexture(entry) {
 
   ctx.fillStyle = isLegend ? "#fef9c3" : "#0f172a";
   ctx.font = "900 44px sans-serif";
-  ctx.textAlign = "left";
+  ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(item.handle, avX + avSize + 30, canvas.height / 2);
+  ctx.fillText(item.handle, canvas.width / 2, canvas.height - pad - textAreaH * 0.45);
   ctx.textBaseline = "alphabetic";
 
   ctx.restore();
@@ -485,7 +495,7 @@ function applyUnfoldWave(entry, timeSec) {
 function createFeedEntry(item) {
   const isLegend = item.category === "lendaria";
   const w = isLegend ? 4.22 : 4.02;
-  const h = isLegend ? 1.88 : 1.48;
+  const h = isLegend ? 3.35 : 3.05;
 
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -521,7 +531,7 @@ function createFeedEntry(item) {
   renderCardTexture(entry);
   feedEntries.unshift(entry);
 
-  while (feedEntries.length > 4) {
+  while (feedEntries.length > 3) {
     const old = feedEntries.pop();
     feedCardsGroup.remove(old.pivot);
     old.mesh.geometry.dispose();
@@ -539,7 +549,7 @@ let isPrinting = false;
 let totalPrinted = 0;
 let activeEntry = null;
 let printElapsedMs = 0;
-let printDurationMs = 2100;
+let printDurationMs = 2200;
 let lastProgress = 0;
 
 function enqueueEvent(rawEvent) {
@@ -585,7 +595,7 @@ function startNextPrint() {
   }
   isPrinting = true;
   const item = queue.shift();
-  printDurationMs = item.category === "lendaria" ? 3000 : 2050;
+  printDurationMs = item.category === "lendaria" ? 3100 : 2200;
   printElapsedMs = 0;
   lastProgress = 0.03;
 
@@ -790,7 +800,7 @@ function animate() {
     const e = feedEntries[i];
     e.pivot.position.y += (cursorTopY - e.pivot.position.y) * 0.18;
     const visibleH = e.h * (e === activeEntry ? e.progress : 1);
-    cursorTopY -= visibleH + 0.24;
+    cursorTopY -= visibleH + 0.28;
   }
 
   controls.update();
