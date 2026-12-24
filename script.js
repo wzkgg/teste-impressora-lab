@@ -17,6 +17,9 @@ const statusLineEl = document.getElementById("status-line");
 const testPrintBtn = document.getElementById("test-print-btn");
 const clearQueueBtn = document.getElementById("clear-queue-btn");
 
+const urlParams = new URLSearchParams(window.location.search);
+let viewMode = urlParams.get("view") === "feed" ? "feed" : "desk";
+
 // --- CONFIGURAÇÃO DE CATEGORIAS (IMPRESSORA DE FOTOS) ---
 const CATEGORY_CONFIG = {
   comentario: {
@@ -120,7 +123,7 @@ if (container) {
   container.style.boxShadow = "none";
 }
 
-// --- CONTROLES DO TOPO (OLHO + MÚSICA SEM SOBREPOR) ---
+// --- CONTROLES DO TOPO (MODO + OLHO + MÚSICA SEM SOBREPOR) ---
 const topControlsBar = document.createElement("div");
 topControlsBar.id = "top-controls-bar";
 Object.assign(topControlsBar.style, {
@@ -134,6 +137,25 @@ Object.assign(topControlsBar.style, {
   pointerEvents: "auto"
 });
 document.body.appendChild(topControlsBar);
+
+const viewModeBtn = document.createElement("button");
+viewModeBtn.id = "view-mode-btn";
+viewModeBtn.type = "button";
+viewModeBtn.textContent = viewMode === "feed" ? "Mesa" : "Feed 3D";
+Object.assign(viewModeBtn.style, {
+  height: "36px",
+  padding: "0 12px",
+  borderRadius: "999px",
+  border: "1px solid rgba(255,255,255,0.22)",
+  background: "rgba(24,24,29,0.88)",
+  color: "#f8fafc",
+  fontSize: "12px",
+  fontWeight: "700",
+  cursor: "pointer",
+  backdropFilter: "blur(8px)",
+  whiteSpace: "nowrap"
+});
+topControlsBar.appendChild(viewModeBtn);
 
 const hudToggleBtn = document.createElement("button");
 hudToggleBtn.id = "hud-toggle-btn-runtime";
@@ -154,10 +176,39 @@ Object.assign(hudToggleBtn.style, {
   alignItems: "center",
   justifyContent: "center"
 });
-if (existingHudToggleBtn) {
-  existingHudToggleBtn.style.display = "none";
-}
+if (existingHudToggleBtn) existingHudToggleBtn.style.display = "none";
 topControlsBar.appendChild(hudToggleBtn);
+
+// Faixa de entrada no estilo da referência
+const tickerBanner = document.createElement("div");
+Object.assign(tickerBanner.style, {
+  position: "fixed",
+  top: "calc(62px + env(safe-area-inset-top, 0px))",
+  left: "50%",
+  transform: "translateX(-50%)",
+  zIndex: "45",
+  padding: "6px 14px",
+  borderRadius: "999px",
+  background: "rgba(15, 18, 26, 0.88)",
+  border: "1px solid rgba(250, 204, 21, 0.35)",
+  color: "#f8fafc",
+  fontSize: "12px",
+  fontWeight: "700",
+  display: "none",
+  whiteSpace: "nowrap",
+  pointerEvents: "none"
+});
+document.body.appendChild(tickerBanner);
+
+let tickerTimer = null;
+function showTicker(text) {
+  tickerBanner.textContent = text;
+  tickerBanner.style.display = "block";
+  clearTimeout(tickerTimer);
+  tickerTimer = setTimeout(() => {
+    tickerBanner.style.display = "none";
+  }, 2400);
+}
 
 // --- TRILHA CALMA SEGURA (LO-FI CHUVA + PIANO SUAVE) + SONS POR CATEGORIA ---
 const ambientAudio = (() => {
@@ -451,7 +502,7 @@ const ambientAudio = (() => {
 // --- AJUSTE DE LAYOUT DO HUD ---
 function syncHudSpacing() {
   const isNarrow = window.innerWidth < 640;
-  const barWidth = topControlsBar.getBoundingClientRect().width || 88;
+  const barWidth = topControlsBar.getBoundingClientRect().width || 132;
 
   if (counterEl) {
     counterEl.style.whiteSpace = "nowrap";
@@ -741,7 +792,10 @@ const lineGlowLight = new THREE.PointLight(0xfde68a, 5.5, 9.5, 1.65);
 lineGlowLight.position.set(-0.25, 5.55, -1.1);
 scene.add(lineGlowLight);
 
-// --- CHÃO + PAREDE + JANELA ---
+// --- GRUPO MODO DESK (100% DA CENA ORIGINAL) ---
+const deskSceneGroup = new THREE.Group();
+scene.add(deskSceneGroup);
+
 const floorCanvas = document.createElement("canvas");
 floorCanvas.width = floorCanvas.height = 512;
 const fCtx = floorCanvas.getContext("2d");
@@ -770,7 +824,7 @@ const floor = new THREE.Mesh(
 );
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
-scene.add(floor);
+deskSceneGroup.add(floor);
 
 const wallTex = createOfficeWallTexture();
 const wall = new THREE.Mesh(
@@ -779,18 +833,18 @@ const wall = new THREE.Mesh(
 );
 wall.position.set(0, 6.2, -6.75);
 wall.receiveShadow = true;
-scene.add(wall);
+deskSceneGroup.add(wall);
 
 const baseboard = new THREE.Mesh(
   new THREE.BoxGeometry(32, 0.36, 0.18),
   makeToonMat(0x2b2933)
 );
 baseboard.position.set(0, 0.18, -6.62);
-scene.add(baseboard);
+deskSceneGroup.add(baseboard);
 
 const windowGroup = new THREE.Group();
 windowGroup.position.set(-0.25, 8.55, -6.62);
-scene.add(windowGroup);
+deskSceneGroup.add(windowGroup);
 
 const winFrame = new THREE.Mesh(new THREE.BoxGeometry(4.85, 2.0, 0.14), makeToonMat(0x1f222b));
 windowGroup.add(winFrame);
@@ -825,71 +879,47 @@ const winBarV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.76, 0.05), makeToon
 winBarV.position.z = 0.12;
 windowGroup.add(winBarV);
 
-// --- QUADRO DE PAREDE (MOLDURA PRETA + PASSE-PARTOUT + FIO) ---
+// Quadro de parede opcional (oculto até carregar imagem válida)
 const wallFrameGroup = new THREE.Group();
-wallFrameGroup.position.set(3.8, 6.05, -6.62);
-scene.add(wallFrameGroup);
+wallFrameGroup.position.set(5.45, 5.95, -6.62);
+wallFrameGroup.visible = false;
+deskSceneGroup.add(wallFrameGroup);
 
-const FRAME_W = 2.85;
-const FRAME_H = 3.45;
-const FRAME_T = 0.14;
+const FRAME_W = 2.4;
+const FRAME_H = 3.0;
+const FRAME_T = 0.13;
 const FRAME_D = 0.14;
-
-const shadowCanvas = document.createElement("canvas");
-shadowCanvas.width = 256;
-shadowCanvas.height = 256;
-const sCtx = shadowCanvas.getContext("2d");
-sCtx.fillStyle = "rgba(0,0,0,0.42)";
-sCtx.fillRect(18, 22, 220, 218);
-sCtx.filter = "blur(14px)";
-const frameShadowTex = new THREE.CanvasTexture(shadowCanvas);
-const frameShadow = new THREE.Mesh(
-  new THREE.PlaneGeometry(FRAME_W + 0.35, FRAME_H + 0.35),
-  new THREE.MeshBasicMaterial({ map: frameShadowTex, transparent: true, depthWrite: false })
-);
-frameShadow.position.set(0.08, -0.08, -0.07);
-wallFrameGroup.add(frameShadow);
-
 const frameMat = makeToonMat(0x181a1f);
 const topBar = new THREE.Mesh(new THREE.BoxGeometry(FRAME_W + FRAME_T * 2, FRAME_T, FRAME_D), frameMat);
 topBar.position.set(0, FRAME_H / 2 + FRAME_T / 2, 0);
 const botBar = topBar.clone();
 botBar.position.y = -FRAME_H / 2 - FRAME_T / 2;
-
 const leftBar = new THREE.Mesh(new THREE.BoxGeometry(FRAME_T, FRAME_H, FRAME_D), frameMat);
 leftBar.position.set(-FRAME_W / 2 - FRAME_T / 2, 0, 0);
 const rightBar = leftBar.clone();
 rightBar.position.x = FRAME_W / 2 + FRAME_T / 2;
-
 [topBar, botBar, leftBar, rightBar].forEach((bar) => {
   bar.castShadow = true;
   addOutline(bar, 1.02);
   wallFrameGroup.add(bar);
 });
-
 const matBoard = new THREE.Mesh(
   new THREE.BoxGeometry(FRAME_W, FRAME_H, 0.04),
   new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.85 })
 );
 matBoard.position.z = -0.02;
 wallFrameGroup.add(matBoard);
-
 const artMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const artPlane = new THREE.Mesh(new THREE.PlaneGeometry(FRAME_W - 0.62, FRAME_H - 0.72), artMat);
+const artPlane = new THREE.Mesh(new THREE.PlaneGeometry(FRAME_W - 0.52, FRAME_H - 0.62), artMat);
 artPlane.position.z = 0.008;
 wallFrameGroup.add(artPlane);
 
-const hangerMat = new THREE.LineBasicMaterial({ color: 0x181a1f });
-const hangerGeo = new THREE.BufferGeometry().setFromPoints([
-  new THREE.Vector3(-0.75, FRAME_H / 2 + FRAME_T, 0.02),
-  new THREE.Vector3(0, FRAME_H / 2 + FRAME_T + 0.34, 0.02),
-  new THREE.Vector3(0.75, FRAME_H / 2 + FRAME_T, 0.02)
-]);
-wallFrameGroup.add(new THREE.Line(hangerGeo, hangerMat));
-
 const textureLoader = new THREE.TextureLoader();
 function setWallFrameImage(imageUrl) {
-  if (!imageUrl) return;
+  if (!imageUrl) {
+    wallFrameGroup.visible = false;
+    return;
+  }
   textureLoader.load(
     imageUrl,
     (tex) => {
@@ -897,31 +927,24 @@ function setWallFrameImage(imageUrl) {
       artMat.map?.dispose();
       artMat.map = tex;
       artMat.needsUpdate = true;
+      wallFrameGroup.visible = true;
     },
     undefined,
-    () => {}
+    () => {
+      wallFrameGroup.visible = false;
+    }
   );
 }
+if (urlParams.get("frame")) setWallFrameImage(urlParams.get("frame"));
 
-const wallFrameQuery = new URLSearchParams(window.location.search).get("frame");
-setWallFrameImage(wallFrameQuery || "./quadro-parede.jpg");
-
-// --- MATERIAIS DA ESCRIVANINHA ---
+// Materiais
 const greyWoodMat = new THREE.MeshStandardMaterial({
   map: createGreyWoodTexture(2, 1),
   roughness: 0.72,
   metalness: 0.04
 });
-const whiteMat = new THREE.MeshStandardMaterial({
-  color: 0xf4f5f7,
-  roughness: 0.45,
-  metalness: 0.06
-});
-const metalWhiteMat = new THREE.MeshStandardMaterial({
-  color: 0xe9ecf0,
-  roughness: 0.35,
-  metalness: 0.45
-});
+const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.45, metalness: 0.06 });
+const metalWhiteMat = new THREE.MeshStandardMaterial({ color: 0xe9ecf0, roughness: 0.35, metalness: 0.45 });
 const darkMat = makeToonMat(0x22252b);
 const shellMat = makeToonMat(0xe8e4dc);
 const accentMat = makeToonMat(0xc08457);
@@ -930,9 +953,9 @@ const brassMat = makeToonMat(0xd99b26);
 const kraftMat = new THREE.MeshStandardMaterial({ color: 0xcfa472, roughness: 0.85 });
 const terracottaMat = new THREE.MeshStandardMaterial({ color: 0xc47d5b, roughness: 0.78 });
 
-// --- ESCRIVANINHA + GAVETEIRO 3 GAVETAS + ESTANTE SUPERIOR (HUTCH) ---
+// Escrivaninha + gavetas + estante
 const deskGroup = new THREE.Group();
-scene.add(deskGroup);
+deskSceneGroup.add(deskGroup);
 
 const DESK_W = 8.4;
 const DESK_D = 2.95;
@@ -1024,7 +1047,6 @@ for (let i = 0; i < drawerCount; i++) {
   drawers.push(dGroup);
 }
 
-// Estante superior (hutch)
 const hutchGroup = new THREE.Group();
 hutchGroup.position.set(0, DESK_TOP_Y + TOP_T / 2, -1.78);
 deskGroup.add(hutchGroup);
@@ -1106,7 +1128,7 @@ for (let i = 0; i < 4; i++) {
   hutchGroup.add(spk);
 });
 
-// --- MONITOR COM RELÓGIO DINÂMICO ---
+// Monitor com relógio dinâmico
 const clockCanvas = document.createElement("canvas");
 clockCanvas.width = 640;
 clockCanvas.height = 360;
@@ -1170,7 +1192,7 @@ mouse.position.set(1.22, 0.035, 0.78);
 addOutline(mouse, 1.03);
 pcGroup.add(mouse);
 
-// --- PROPS ---
+// Props
 const mugGroup = new THREE.Group();
 mugGroup.position.set(-2.95, DESK_TOP_Y + TOP_T / 2, 0.08);
 deskGroup.add(mugGroup);
@@ -1279,10 +1301,10 @@ lampHead.rotation.z = -0.34;
 lampHead.castShadow = true;
 headPivot.add(lampHead);
 
-// --- VARAL COM BASES DE APOIO NO TOPO DA ESTANTE ---
+// Varal
 const lineGroup = new THREE.Group();
 lineGroup.position.set(-0.25, 6.18, -1.95);
-scene.add(lineGroup);
+deskSceneGroup.add(lineGroup);
 
 const poleMat = makeToonMat(0x2d323b);
 [-2.85, 2.85].forEach((x) => {
@@ -1324,11 +1346,11 @@ const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
   }
 });
 
-// --- IMPRESSORA + OLED + LED ---
+// Impressora + OLED + LED
 const printerGroup = new THREE.Group();
 printerGroup.position.set(-1.18, DESK_TOP_Y + TOP_T / 2 + 0.02, -0.45);
 printerGroup.scale.setScalar(0.72);
-scene.add(printerGroup);
+deskSceneGroup.add(printerGroup);
 
 const base = makeExtrude(2.96, 2.16, 0.2, 0.16, 0.03, darkMat);
 base.position.y = 0.06;
@@ -1411,6 +1433,121 @@ const oledScreen = new THREE.Mesh(
 oledScreen.position.z = 0.055;
 oledGroup.add(oledScreen);
 
+// --- GRUPO MODO FEED 3D (FOLHA CONTÍNUA PERFURADA + ROLOS) ---
+const feedSceneGroup = new THREE.Group();
+feedSceneGroup.position.set(0, 2.2, -1.2);
+scene.add(feedSceneGroup);
+
+const railMat = new THREE.MeshStandardMaterial({ color: 0x262932, metalness: 0.55, roughness: 0.35 });
+[-2.05, 2.05].forEach((x) => {
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 8.8, 0.36), railMat);
+  rail.position.set(x, 0, -0.14);
+  feedSceneGroup.add(rail);
+});
+
+const headBar = new THREE.Mesh(
+  new THREE.BoxGeometry(4.5, 0.55, 0.65),
+  new THREE.MeshStandardMaterial({ color: 0x181a20, roughness: 0.4 })
+);
+headBar.position.set(0, 2.75, 0.25);
+feedSceneGroup.add(headBar);
+
+function createFeedPaperTexture() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 1024;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#f6f3eb";
+  ctx.fillRect(0, 0, 512, 1024);
+  ctx.fillStyle = "#2b2f3a";
+  for (let y = 24; y < 1024; y += 44) {
+    ctx.beginPath();
+    ctx.arc(22, y, 7, 0, Math.PI * 2);
+    ctx.arc(490, y, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(15,23,42,0.12)";
+  ctx.setLineDash([8, 8]);
+  for (let y = 256; y < 1024; y += 256) {
+    ctx.beginPath();
+    ctx.moveTo(42, y);
+    ctx.lineTo(470, y);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+const feedPaperTex = createFeedPaperTexture();
+const feedPaper = new THREE.Mesh(
+  new THREE.PlaneGeometry(3.85, 8.6),
+  new THREE.MeshBasicMaterial({ map: feedPaperTex })
+);
+feedPaper.position.set(0, 0, -0.02);
+feedSceneGroup.add(feedPaper);
+
+const feedCardsGroup = new THREE.Group();
+feedSceneGroup.add(feedCardsGroup);
+const feedCards = [];
+
+function createFeedCardMesh(items) {
+  const lead = items[0];
+  const cfg = CATEGORY_CONFIG[lead.category] || CATEGORY_CONFIG.comentario;
+  const isLegend = lead.category === "lendaria";
+  const isStrip = items.length > 1;
+
+  const w = isLegend ? 3.35 : isStrip ? 3.25 : 1.56;
+  const h = isLegend ? 2.25 : 1.85;
+
+  const c = document.createElement("canvas");
+  c.width = Math.round(w * 180);
+  c.height = Math.round(h * 180);
+  const ctx = c.getContext("2d");
+
+  ctx.fillStyle = isLegend ? "#181512" : cfg.frameColor;
+  ctx.fillRect(0, 0, c.width, c.height);
+
+  ctx.strokeStyle = isLegend ? "#facc15" : cfg.borderColor;
+  ctx.lineWidth = isLegend ? 16 : 8;
+  ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
+
+  ctx.fillStyle = isLegend ? "#facc15" : "#111827";
+  ctx.font = "800 34px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(isLegend ? "★ LEGENDARY" : cfg.label.toUpperCase(), c.width / 2, 58);
+
+  ctx.fillStyle = isLegend ? "#fef3c7" : "#1f2937";
+  ctx.font = "700 30px sans-serif";
+  const txt = isStrip ? `TIRA (${items.length})` : lead.handle;
+  ctx.fillText(txt, c.width / 2, c.height * 0.62);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: tex })
+  );
+  mesh.userData.height = h;
+  return mesh;
+}
+
+function pushToFeed(items) {
+  const card = createFeedCardMesh(items);
+  card.position.set(0, 2.35, 0.04);
+  feedCardsGroup.add(card);
+  feedCards.unshift(card);
+
+  while (feedCards.length > 6) {
+    const old = feedCards.pop();
+    feedCardsGroup.remove(old);
+    old.material?.map?.dispose();
+    old.material?.dispose();
+  }
+}
+
 // --- PARTÍCULAS DE DESTAQUE ---
 const burstParticles = [];
 function spawnCategoryParticles(origin, count, colorHex) {
@@ -1481,6 +1618,7 @@ function enqueueEvent(rawEvent) {
     if (insertAt === -1) insertAt = queue.length;
     queue.splice(insertAt, 0, item);
   }
+  showTicker(`${normHandle} entrou na fila (${cfg.label})`);
   return true;
 }
 
@@ -1641,7 +1779,7 @@ function spawnPhotoOnLine(items, targetPos) {
   const existingIdx = hungPhotos.findIndex((p) => p.slotIndex === slotIndex);
   if (existingIdx !== -1) {
     const old = hungPhotos[existingIdx];
-    scene.remove(old.mesh);
+    deskSceneGroup.remove(old.mesh);
     old.mesh.material?.map?.dispose();
     old.mesh.material?.dispose();
     hungPhotos.splice(existingIdx, 1);
@@ -1651,7 +1789,7 @@ function spawnPhotoOnLine(items, targetPos) {
   card.position.copy(targetPos);
   card.scale.setScalar((isPortraitMode ? 0.92 : 0.96) * (cfg.scale / 0.96));
   card.rotation.z = baseTilt;
-  scene.add(card);
+  deskSceneGroup.add(card);
 
   lastPrintedLabel = items.length > 1 ? `TIRA ${items.length}` : first.handle;
   spawnCategoryParticles(targetPos, cfg.particles, cfg.borderColor);
@@ -1680,15 +1818,26 @@ function processQueue() {
   const lead = batch[0];
   activeCategory = lead.category;
   const cfg = CATEGORY_CONFIG[activeCategory] || CATEGORY_CONFIG.comentario;
-  const targetSlotPos = getSlotPosition(nextSlotIndex);
   updateHud();
 
   const isTurbo = queue.length >= 12;
-  const ejectDuration = activeCategory === "lendaria" ? 1750 : isTurbo ? 680 : 1150;
+  const ejectDuration = viewMode === "feed" ? 550 : activeCategory === "lendaria" ? 1750 : isTurbo ? 680 : 1150;
+  ambientAudio.playCategorySound(cfg.soundPreset, ejectDuration);
+
+  if (viewMode === "feed") {
+    setTimeout(() => {
+      totalPrinted += batch.length;
+      pushToFeed(batch);
+      isPrinting = false;
+      updateHud();
+      processQueue();
+    }, ejectDuration);
+    return;
+  }
+
+  const targetSlotPos = getSlotPosition(nextSlotIndex);
   const settleDuration = 260;
   const flyDuration = activeCategory === "lendaria" ? 1150 : isTurbo ? 460 : 820;
-
-  ambientAudio.playCategorySound(cfg.soundPreset, ejectDuration);
 
   const pScale = printerGroup.scale.x;
   const baseX = printerGroup.position.x + 0.16 * pScale;
@@ -1700,7 +1849,7 @@ function processQueue() {
   const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.06, 0.024), sheetMat);
   sheet.scale.setScalar(pScale);
   sheet.position.set(baseX, startY, baseZ);
-  scene.add(sheet);
+  deskSceneGroup.add(sheet);
 
   const start = performance.now();
   let lastBucket = -1;
@@ -1736,7 +1885,7 @@ function processQueue() {
         sheet.position.y += Math.sin(f * Math.PI) * 0.32;
         sheet.scale.setScalar(THREE.MathUtils.lerp(pScale, (isPortraitMode ? 0.92 : 0.96) * (cfg.scale / 0.96), smooth));
         if (f < 1) return requestAnimationFrame(flyStep);
-        scene.remove(sheet);
+        deskSceneGroup.remove(sheet);
         sheet.material?.map?.dispose();
         sheet.material?.dispose();
         totalPrinted += batch.length;
@@ -1756,6 +1905,7 @@ function processQueue() {
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 renderer.domElement.addEventListener("pointerdown", (ev) => {
+  if (viewMode !== "desk") return;
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1795,8 +1945,8 @@ function applyPortraitLayout(portrait) {
     printerGroup.scale.setScalar(0.88);
     deskGroup.position.set(-0.25, 0, 0);
     deskGroup.scale.set(0.82, 1, 0.96);
-    wallFrameGroup.position.set(2.55, 6.05, -6.62);
-    wallFrameGroup.scale.setScalar(0.72);
+    wallFrameGroup.position.set(3.25, 5.95, -6.62);
+    wallFrameGroup.scale.setScalar(0.65);
   } else {
     lineGroup.position.set(-0.25, 6.18, -1.95);
     lineGroup.scale.set(1, 1, 1);
@@ -1804,10 +1954,19 @@ function applyPortraitLayout(portrait) {
     printerGroup.scale.setScalar(0.72);
     deskGroup.position.set(0, 0, 0);
     deskGroup.scale.set(1, 1, 1);
-    wallFrameGroup.position.set(3.8, 6.05, -6.62);
-    wallFrameGroup.scale.setScalar(1);
+    wallFrameGroup.position.set(5.45, 5.95, -6.62);
+    wallFrameGroup.scale.setScalar(0.92);
   }
   reflowHungPhotos();
+}
+
+function syncViewMode(forceCam = false) {
+  const isFeed = viewMode === "feed";
+  deskSceneGroup.visible = !isFeed;
+  feedSceneGroup.visible = isFeed;
+  viewModeBtn.textContent = isFeed ? "Mesa" : "Feed 3D";
+  if (forceCam) userInteracted = false;
+  applyResponsiveCamera(forceCam);
 }
 
 function applyResponsiveCamera(force = false) {
@@ -1816,7 +1975,7 @@ function applyResponsiveCamera(force = false) {
   const aspect = width / height;
 
   isPortraitMode = aspect < 0.85;
-  const modeKey = isPortraitMode ? "portrait" : "landscape";
+  const modeKey = `${viewMode}:${isPortraitMode ? "portrait" : "landscape"}`;
   if (modeKey !== lastLayoutMode) {
     lastLayoutMode = modeKey;
     applyPortraitLayout(isPortraitMode);
@@ -1824,7 +1983,7 @@ function applyResponsiveCamera(force = false) {
 
   syncHudSpacing();
   camera.aspect = aspect;
-  camera.fov = isPortraitMode ? 48 : aspect < 1.15 ? 44 : 38;
+  camera.fov = viewMode === "feed" ? (isPortraitMode ? 48 : 42) : isPortraitMode ? 48 : aspect < 1.15 ? 44 : 38;
   camera.updateProjectionMatrix();
 
   const maxDpr = width < 500 ? 1.5 : 2;
@@ -1834,6 +1993,14 @@ function applyResponsiveCamera(force = false) {
   if (_rendererSize.x !== width || _rendererSize.y !== height) renderer.setSize(width, height, false);
 
   if (userInteracted && !force) return;
+
+  if (viewMode === "feed") {
+    controls.target.set(0, 2.2, -1.2);
+    baseCamPos.set(0, 2.35, isPortraitMode ? 10.6 : 8.6);
+    camera.position.copy(baseCamPos);
+    controls.update();
+    return;
+  }
 
   const vFov = THREE.MathUtils.degToRad(camera.fov);
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
@@ -1860,7 +2027,12 @@ function applyResponsiveCamera(force = false) {
   controls.update();
 }
 
-applyResponsiveCamera(true);
+syncViewMode(true);
+
+viewModeBtn.addEventListener("click", () => {
+  viewMode = viewMode === "feed" ? "desk" : "feed";
+  syncViewMode(true);
+});
 
 let resizeTimer = null;
 function handleViewportChange() {
@@ -1874,7 +2046,7 @@ window.addEventListener("orientationchange", () => {
 });
 
 // --- CONEXÃO WEBSOCKET COM O SERVER.JS DO LAB ---
-const LAB_WS_URL = new URLSearchParams(window.location.search).get("ws") || "ws://localhost:3001";
+const LAB_WS_URL = urlParams.get("ws") || "ws://localhost:3001";
 let labSocket = null;
 let reconnectTimer = null;
 
@@ -1899,8 +2071,18 @@ function connectLabServer() {
       if (msg.type === "TARGET_USER_STATUS" && msg.username && handleInputEl) {
         handleInputEl.value = msg.username.startsWith("@") ? msg.username : `@${msg.username}`;
       }
-      if (msg.type === "SET_WALL_FRAME" && msg.url) {
-        setWallFrameImage(msg.url);
+      if (msg.type === "SET_WALL_FRAME") {
+        setWallFrameImage(msg.url || "");
+      }
+      if (msg.type === "SET_PAUSED") {
+        isPaused = Boolean(msg.paused);
+        pauseBtn?.classList.toggle("is-paused", isPaused);
+        updateHud();
+        if (!isPaused) processQueue();
+      }
+      if (msg.type === "CLEAR_QUEUE") {
+        queue.length = 0;
+        updateHud();
       }
       if (msg.type === "LIVE_PRINTER_EVENT") {
         const avatarImg = await loadAvatarImage(msg.avatarUrl);
@@ -1931,7 +2113,7 @@ function setHudHidden(hidden) {
   hudHidden = Boolean(hidden);
   document.body.classList.toggle("hud-hidden", hudHidden);
   hudToggleBtn.textContent = hudHidden ? "🙈" : "👁";
-  [counterEl, queuePillEl, drawerEl, drawerToggleBtn, restorePillEl].forEach((el) => {
+  [counterEl, queuePillEl, drawerEl, drawerToggleBtn, restorePillEl, tickerBanner].forEach((el) => {
     if (!el) return;
     el.style.visibility = hudHidden ? "hidden" : "";
     el.style.pointerEvents = hudHidden ? "none" : "";
@@ -2071,7 +2253,16 @@ function animate() {
     puff.mesh.material.opacity = Math.sin(cycle * Math.PI) * 0.16;
   }
 
-  if (!userInteracted && baseCamPos.lengthSq() > 0) {
+  if (viewMode === "feed") {
+    feedPaperTex.offset.y -= dt * (isPrinting ? 0.55 : 0.08);
+    let yCursor = 2.05;
+    for (let i = 0; i < feedCards.length; i++) {
+      const m = feedCards[i];
+      const h = m.userData.height || 1.85;
+      m.position.y += (yCursor - m.position.y) * 0.14;
+      yCursor -= h + 0.24;
+    }
+  } else if (!userInteracted && baseCamPos.lengthSq() > 0) {
     camera.position.x = baseCamPos.x + Math.sin(t * 0.35) * 0.14;
     camera.position.y = baseCamPos.y + Math.cos(t * 0.28) * 0.06;
   }
