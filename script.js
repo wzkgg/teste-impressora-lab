@@ -24,7 +24,7 @@ const CATEGORY_CONFIG = {
     id: "comentario",
     label: "Chat",
     priority: 3,
-    frameColor: "#f8fafc",
+    frameColor: "#f7f4ec",
     borderColor: "#94a3b8",
     cooldownMs: 120000
   },
@@ -32,7 +32,7 @@ const CATEGORY_CONFIG = {
     id: "colorida",
     label: "Seguidor",
     priority: 2,
-    frameColor: "#e0f2fe",
+    frameColor: "#e6f4ff",
     borderColor: "#38bdf8",
     cooldownMs: 0
   },
@@ -40,7 +40,7 @@ const CATEGORY_CONFIG = {
     id: "premium",
     label: "Gold Frame",
     priority: 1,
-    frameColor: "#fffbeb",
+    frameColor: "#fff8e1",
     borderColor: "#f59e0b",
     cooldownMs: 0
   },
@@ -66,7 +66,7 @@ function resolveCategory({ category, tier, badge }) {
   return mapServerTierToCategory(tier, badge);
 }
 
-// --- BASE VISUAL (SEM FAIXAS) ---
+// --- BASE VISUAL ---
 document.documentElement.style.background = "#1b120c";
 document.body.style.margin = "0";
 document.body.style.overflow = "hidden";
@@ -143,7 +143,7 @@ const printerAudio = (() => {
     sfxGain.connect(ctx.destination);
   }
 
-  function playPass(durationMs = 1900) {
+  function playPass(durationMs = 2000) {
     ensureCtx();
     if (!ctx || !sfxGain || isMuted) return;
     const now = ctx.currentTime;
@@ -199,16 +199,12 @@ const printerAudio = (() => {
   return { playPass };
 })();
 
-// --- CENA 3D (OTIMIZADA PARA GALAXY A07) ---
+// --- CENA 3D (MADEIRA QUENTE + PAPEL REAL) ---
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b120c);
 
 const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 60);
-
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  powerPreference: "low-power"
-});
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 container.appendChild(renderer.domElement);
@@ -225,7 +221,6 @@ const keyLight = new THREE.DirectionalLight(0xffdfb0, 1.9);
 keyLight.position.set(3.2, 7.5, 6.0);
 scene.add(keyLight);
 
-// Fundo de madeira quente simples (1 draw call, sem repeat pesado)
 function createWarmWoodTexture() {
   const c = document.createElement("canvas");
   c.width = 256;
@@ -254,7 +249,6 @@ const woodWall = new THREE.Mesh(
 woodWall.position.set(0, 1.5, -1.75);
 scene.add(woodWall);
 
-// --- IMPRESSORA FEED 3D ---
 const feedGroup = new THREE.Group();
 feedGroup.position.set(0, 1.65, -0.7);
 feedGroup.rotation.x = -0.12;
@@ -293,7 +287,6 @@ rod.rotation.z = Math.PI / 2;
 rod.position.set(0, -0.26, 0.32);
 gantryGroup.add(rod);
 
-// "Pauzinho" / cabeça térmica móvel
 const printHeadGroup = new THREE.Group();
 printHeadGroup.position.set(0, -0.28, 0.36);
 gantryGroup.add(printHeadGroup);
@@ -316,36 +309,52 @@ const headNozzle = new THREE.Mesh(
 headNozzle.position.set(0, -0.22, -0.02);
 printHeadGroup.add(headNozzle);
 
-// Papel perfurado (travado quando parado)
-function createFeedPaperTexture() {
+// Papel real: bordas sombreadas + furos laterais + fibra sutil
+function createRealPaperTexture() {
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 512;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#f7f4ec";
+
+  const grad = ctx.createLinearGradient(0, 0, 256, 0);
+  grad.addColorStop(0, "#d6d0c4");
+  grad.addColorStop(0.09, "#f7f4ec");
+  grad.addColorStop(0.91, "#f7f4ec");
+  grad.addColorStop(1, "#d6d0c4");
+  ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 512);
-  ctx.fillStyle = "#1f2430";
+
+  // Fibra leve de papel
+  ctx.fillStyle = "rgba(120,110,95,0.06)";
+  for (let i = 0; i < 600; i++) {
+    ctx.fillRect(Math.random() * 256, Math.random() * 512, 2, 1);
+  }
+
+  // Furos contínuos nas bordas
   for (let y = 14; y < 512; y += 26) {
+    ctx.fillStyle = "#1b120c";
     ctx.beginPath();
-    ctx.arc(14, y, 4.5, 0, Math.PI * 2);
-    ctx.arc(242, y, 4.5, 0, Math.PI * 2);
+    ctx.arc(13, y, 4.6, 0, Math.PI * 2);
+    ctx.arc(243, y, 4.6, 0, Math.PI * 2);
     ctx.fill();
   }
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
 
-const feedPaperTex = createFeedPaperTexture();
+const feedPaperTex = createRealPaperTexture();
+const feedPaperGeo = new THREE.PlaneGeometry(4.1, 8.4, 1, 24);
+const feedPaperBaseY = feedPaperGeo.attributes.position.array.slice();
 const feedPaper = new THREE.Mesh(
-  new THREE.PlaneGeometry(4.1, 8.4),
+  feedPaperGeo,
   new THREE.MeshBasicMaterial({ map: feedPaperTex })
 );
 feedPaper.position.set(0, -0.25, -0.02);
 feedGroup.add(feedPaper);
 
-// Máscara inferior da cor exata do fundo
 const bottomMask = new THREE.Mesh(
   new THREE.BoxGeometry(5.3, 1.5, 0.5),
   new THREE.MeshBasicMaterial({ color: 0x1b120c })
@@ -379,6 +388,14 @@ function renderCardTexture(entry) {
   const isLegend = item.category === "lendaria";
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Recorte progressivo real: só existe o que já saiu da cabeça
+  const revealH = Math.max(12, Math.floor(canvas.height * progress));
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, canvas.width, revealH);
+  ctx.clip();
+
   ctx.fillStyle = cfg.frameColor;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -423,21 +440,39 @@ function renderCardTexture(entry) {
   ctx.font = "700 24px sans-serif";
   ctx.fillText(`TIER: ${(item.tier || "standard").toUpperCase()}`, avX + avSize + 24, avY + 102);
 
+  ctx.restore();
+
+  // Linha térmica fina na borda exata da impressão
   if (progress < 1) {
-    const grad = ctx.createLinearGradient(0, canvas.height - 30, 0, canvas.height);
-    grad.addColorStop(0, "rgba(0,0,0,0)");
-    grad.addColorStop(1, isLegend ? "rgba(250,204,21,0.55)" : "rgba(56,189,248,0.45)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, canvas.height - 30, canvas.width, 30);
+    ctx.fillStyle = isLegend ? "#fde047" : "#38bdf8";
+    ctx.fillRect(0, revealH - 4, canvas.width, 5);
   }
 
   tex.needsUpdate = true;
 }
 
-function createTopAnchoredPlane(w, h) {
-  const geo = new THREE.PlaneGeometry(w, h);
+// Geometria subdividida para desamassar em Z conforme sai da impressora
+function createUnfoldingPlane(w, h) {
+  const geo = new THREE.PlaneGeometry(w, h, 1, 18);
   geo.translate(0, -h * 0.5, 0);
   return geo;
+}
+
+function applyUnfoldWave(entry, timeSec) {
+  const pos = entry.mesh.geometry.attributes.position;
+  const base = entry.basePositions;
+  const unfold = Math.min(1, entry.progress * 1.15);
+  const creaseAmp = (1 - unfold) * 0.24;
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = base[i * 3];
+    const y = base[i * 3 + 1];
+    const v = Math.min(1, Math.max(0, -y / entry.h)); // 0 no topo, 1 embaixo
+    const wave = Math.sin(v * Math.PI * 2.4 - timeSec * 4.5) * creaseAmp * (1 - v * 0.35);
+    const curl = Math.pow(v, 2.2) * (1 - unfold) * 0.14;
+    pos.setXYZ(i, x, y, wave + curl);
+  }
+  pos.needsUpdate = true;
 }
 
 function createFeedEntry(item) {
@@ -455,21 +490,34 @@ function createFeedEntry(item) {
   const pivot = new THREE.Group();
   pivot.position.set(0, SLOT_TOP_Y, 0.05);
 
+  const geo = createUnfoldingPlane(w, h);
   const mesh = new THREE.Mesh(
-    createTopAnchoredPlane(w, h),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true })
+    geo,
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
   );
   mesh.scale.y = 0.03;
   pivot.add(mesh);
   feedCardsGroup.add(pivot);
 
-  const entry = { pivot, mesh, canvas, ctx, tex, w, h, item, progress: 0.03 };
+  const entry = {
+    pivot,
+    mesh,
+    basePositions: geo.attributes.position.array.slice(),
+    canvas,
+    ctx,
+    tex,
+    w,
+    h,
+    item,
+    progress: 0.03
+  };
   renderCardTexture(entry);
   feedEntries.unshift(entry);
 
   while (feedEntries.length > 4) {
     const old = feedEntries.pop();
     feedCardsGroup.remove(old.pivot);
+    old.mesh.geometry.dispose();
     old.tex.dispose();
     old.mesh.material.dispose();
   }
@@ -484,7 +532,7 @@ let isPrinting = false;
 let totalPrinted = 0;
 let activeEntry = null;
 let printElapsedMs = 0;
-let printDurationMs = 1950;
+let printDurationMs = 2000;
 let lastProgress = 0;
 
 function enqueueEvent(rawEvent) {
@@ -530,7 +578,7 @@ function startNextPrint() {
   }
   isPrinting = true;
   const item = queue.shift();
-  printDurationMs = item.category === "lendaria" ? 2800 : 1900;
+  printDurationMs = item.category === "lendaria" ? 2900 : 2000;
   printElapsedMs = 0;
   lastProgress = 0.03;
 
@@ -541,7 +589,7 @@ function startNextPrint() {
   updateHud();
 }
 
-// --- ENQUADRAMENTO ADAPTADO PARA GALAXY A07 ---
+// --- ENQUADRAMENTO PARA GALAXY A07 ---
 function fitCameraForViewport() {
   const w = Math.max(window.innerWidth, 1);
   const h = Math.max(window.innerHeight, 1);
@@ -685,8 +733,9 @@ function animate() {
 
     activeEntry.progress = Math.max(0.03, p);
     activeEntry.mesh.scale.y = activeEntry.progress;
+    applyUnfoldWave(activeEntry, t);
 
-    // Avanço métrico do papel: só anda o equivalente ao cartão que está saindo
+    // Avanço métrico do papel: só anda o equivalente ao cartão que sai
     feedPaperTex.offset.y -= deltaP * (activeEntry.h / 2.2);
 
     if (Math.floor(p * 20) !== Math.floor((p - deltaP) * 20)) {
@@ -701,6 +750,8 @@ function animate() {
 
     if (p >= 1) {
       activeEntry.mesh.scale.y = 1;
+      activeEntry.progress = 1;
+      applyUnfoldWave(activeEntry, t);
       renderCardTexture(activeEntry);
       totalPrinted += 1;
       activeEntry = null;
@@ -713,6 +764,17 @@ function animate() {
     printHeadGroup.position.x *= 0.86;
     headLedMat.color.setHex(isPaused ? 0xef4444 : 0x4ade80);
   }
+
+  // Onda bem sutil no papel apenas enquanto imprime
+  const pAttr = feedPaperGeo.attributes.position;
+  const waveAmp = isPrinting ? 0.025 : 0.0;
+  for (let i = 0; i < pAttr.count; i++) {
+    const x = feedPaperBaseY[i * 3];
+    const y = feedPaperBaseY[i * 3 + 1];
+    const z = waveAmp ? Math.sin(y * 1.8 - t * 8) * waveAmp : 0;
+    pAttr.setXYZ(i, x, y, z);
+  }
+  pAttr.needsUpdate = true;
 
   let cursorTopY = SLOT_TOP_Y;
   for (let i = 0; i < feedEntries.length; i++) {
