@@ -22,7 +22,6 @@ const urlParams = new URLSearchParams(window.location.search);
 const CATEGORY_CONFIG = {
   comentario: {
     id: "comentario",
-    label: "Chat",
     priority: 3,
     frameColor: "#f7f4ec",
     borderColor: "#94a3b8",
@@ -31,25 +30,22 @@ const CATEGORY_CONFIG = {
   },
   colorida: {
     id: "colorida",
-    label: "Seguidor",
     priority: 2,
-    frameColor: "#e6f4ff",
+    frameColor: "#eef6ff",
     borderColor: "#38bdf8",
     accent: "#38bdf8",
     cooldownMs: 0
   },
   premium: {
     id: "premium",
-    label: "VIP",
     priority: 1,
-    frameColor: "#fff8e1",
+    frameColor: "#fff9e6",
     borderColor: "#f59e0b",
     accent: "#f59e0b",
     cooldownMs: 0
   },
   lendaria: {
     id: "lendaria",
-    label: "Legendary",
     priority: 1,
     frameColor: "#14110b",
     borderColor: "#facc15",
@@ -83,7 +79,6 @@ if (container) {
   container.style.height = "100dvh";
 }
 
-// Evita colisão de "10 FOTOS" com o botão de olho no mobile
 if (counterEl) {
   counterEl.style.marginRight = "46px";
   counterEl.style.whiteSpace = "nowrap";
@@ -210,7 +205,7 @@ const printerAudio = (() => {
   return { playPass };
 })();
 
-// --- CENA 3D (MADEIRA QUENTE + IMPRESSORA SINCRONIZADA) ---
+// --- CENA 3D (MADEIRA QUENTE + FOLHA LARGA) ---
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b120c);
 
@@ -223,8 +218,8 @@ container.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.enablePan = false;
-controls.minDistance = 5.2;
-controls.maxDistance = 15.0;
+controls.minDistance = 5.6;
+controls.maxDistance = 16.5;
 controls.maxPolarAngle = Math.PI * 0.52;
 
 scene.add(new THREE.HemisphereLight(0xfff1d6, 0x2b180d, 1.4));
@@ -254,7 +249,7 @@ function createWarmWoodTexture() {
 }
 
 const woodWall = new THREE.Mesh(
-  new THREE.PlaneGeometry(24, 18),
+  new THREE.PlaneGeometry(26, 19),
   new THREE.MeshBasicMaterial({ map: createWarmWoodTexture() })
 );
 woodWall.position.set(0, 1.5, -1.75);
@@ -268,31 +263,31 @@ scene.add(feedGroup);
 const railMat = new THREE.MeshStandardMaterial({ color: 0x16171d, metalness: 0.55, roughness: 0.35 });
 const trimMat = new THREE.MeshStandardMaterial({ color: 0x525d6d, metalness: 0.65, roughness: 0.3 });
 
-[-2.22, 2.22].forEach((x) => {
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.36, 8.8, 0.42), railMat);
-  rail.position.set(x, -0.2, -0.12);
+const RAIL_X = 2.54;
+[-RAIL_X, RAIL_X].forEach((x) => {
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.38, 9.8, 0.44), railMat);
+  rail.position.set(x, -0.45, -0.12);
   feedGroup.add(rail);
 
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 8.6, 0.46), trimMat);
-  trim.position.set(x > 0 ? x - 0.18 : x + 0.18, -0.2, -0.1);
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 9.6, 0.48), trimMat);
+  trim.position.set(x > 0 ? x - 0.19 : x + 0.19, -0.45, -0.1);
   feedGroup.add(trim);
 });
 
 const SLOT_TOP_Y = 2.62;
 
-// Barra superior + "pauzinho" móvel bem visível na frente
 const gantryGroup = new THREE.Group();
 gantryGroup.position.set(0, 2.95, 0.38);
 feedGroup.add(gantryGroup);
 
 const gantryBody = new THREE.Mesh(
-  new THREE.BoxGeometry(5.02, 0.64, 0.74),
+  new THREE.BoxGeometry(5.68, 0.64, 0.74),
   new THREE.MeshStandardMaterial({ color: 0x14161c, metalness: 0.35, roughness: 0.45 })
 );
 gantryGroup.add(gantryBody);
 
 const rod = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.06, 0.06, 4.46, 12),
+  new THREE.CylinderGeometry(0.06, 0.06, 5.08, 12),
   new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.22 })
 );
 rod.rotation.z = Math.PI / 2;
@@ -304,7 +299,7 @@ printHeadGroup.position.set(0, -0.28, 0.44);
 gantryGroup.add(printHeadGroup);
 
 const headHousing = new THREE.Mesh(
-  new THREE.BoxGeometry(0.56, 0.42, 0.34),
+  new THREE.BoxGeometry(0.58, 0.42, 0.34),
   new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.55, roughness: 0.3 })
 );
 printHeadGroup.add(headHousing);
@@ -314,13 +309,11 @@ const headLed = new THREE.Mesh(new THREE.CircleGeometry(0.065, 12), headLedMat);
 headLed.position.set(0, 0.04, 0.18);
 printHeadGroup.add(headLed);
 
-// Ponta/feixe térmico que desliza sobre a linha de impressão
 const headBeamMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 });
-const headBeam = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.06, 0.08), headBeamMat);
+const headBeam = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.06, 0.08), headBeamMat);
 headBeam.position.set(0, -0.24, 0.08);
 printHeadGroup.add(headBeam);
 
-// Papel perfurado sincronizado com o avanço físico
 function createRealPaperTexture() {
   const c = document.createElement("canvas");
   c.width = 256;
@@ -350,21 +343,22 @@ function createRealPaperTexture() {
 }
 
 const feedPaperTex = createRealPaperTexture();
-const PAPER_HEIGHT = 8.4;
-const feedPaperGeo = new THREE.PlaneGeometry(4.1, PAPER_HEIGHT, 1, 24);
+const PAPER_WIDTH = 4.72;
+const PAPER_HEIGHT = 9.4;
+const feedPaperGeo = new THREE.PlaneGeometry(PAPER_WIDTH, PAPER_HEIGHT, 1, 24);
 const feedPaperBase = feedPaperGeo.attributes.position.array.slice();
 const feedPaper = new THREE.Mesh(
   feedPaperGeo,
   new THREE.MeshBasicMaterial({ map: feedPaperTex })
 );
-feedPaper.position.set(0, -0.25, -0.02);
+feedPaper.position.set(0, -0.45, -0.02);
 feedGroup.add(feedPaper);
 
 const bottomMask = new THREE.Mesh(
-  new THREE.BoxGeometry(5.3, 1.5, 0.5),
+  new THREE.BoxGeometry(5.95, 1.5, 0.5),
   new THREE.MeshBasicMaterial({ color: 0x1b120c })
 );
-bottomMask.position.set(0, -4.85, 0.14);
+bottomMask.position.set(0, -5.3, 0.14);
 feedGroup.add(bottomMask);
 
 const feedCardsGroup = new THREE.Group();
@@ -395,7 +389,7 @@ function drawAvatarFallback(ctx, x, y, size, handle, accent) {
   ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
   const letra = String(handle || "V").replace(/^@/, "").charAt(0).toUpperCase() || "V";
   ctx.fillStyle = "#f8fafc";
-  ctx.font = "900 58px sans-serif";
+  ctx.font = "900 64px sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(letra, x + size / 2, y + size / 2 + 2);
@@ -424,7 +418,7 @@ function renderCardTexture(entry) {
   ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
 
   if (isLegend) {
-    ctx.fillStyle = "rgba(250, 204, 21, 0.2)";
+    ctx.fillStyle = "rgba(250, 204, 21, 0.16)";
     for (let y = 28; y < canvas.height - 20; y += 22) {
       for (let x = 28; x < canvas.width - 20; x += 22) {
         ctx.fillRect(x, y, 4, 4);
@@ -432,17 +426,14 @@ function renderCardTexture(entry) {
     }
   }
 
-  ctx.fillStyle = isLegend ? "#facc15" : "#0f172a";
-  ctx.font = "900 30px sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText(`${item.badge || "•"} ${cfg.label.toUpperCase()}`, 28, 56);
+  // Apenas foto de perfil + @username (sem avisar o que a pessoa fez)
+  const avSize = Math.min(156, canvas.height - 56);
+  const avX = 32;
+  const avY = Math.round((canvas.height - avSize) / 2);
 
-  const avSize = 128;
-  const avX = 30;
-  const avY = 82;
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(avX, avY, avSize, avSize, 22);
+  ctx.roundRect(avX, avY, avSize, avSize, 26);
   ctx.clip();
   if (item.avatarImg) {
     ctx.drawImage(item.avatarImg, avX, avY, avSize, avSize);
@@ -452,16 +443,14 @@ function renderCardTexture(entry) {
   ctx.restore();
 
   ctx.fillStyle = isLegend ? "#fef9c3" : "#0f172a";
-  ctx.font = "800 36px sans-serif";
-  ctx.fillText(item.handle, avX + avSize + 24, avY + 56);
-
-  ctx.fillStyle = isLegend ? "#fde047" : "#475569";
-  ctx.font = "700 24px sans-serif";
-  ctx.fillText(`TIER: ${(item.tier || "standard").toUpperCase()}`, avX + avSize + 24, avY + 102);
+  ctx.font = "900 44px sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(item.handle, avX + avSize + 30, canvas.height / 2);
+  ctx.textBaseline = "alphabetic";
 
   ctx.restore();
 
-  // Linha térmica brilhante na borda de impressão
   if (progress < 1) {
     ctx.fillStyle = cfg.accent;
     ctx.fillRect(0, revealH - 5, canvas.width, 6);
@@ -480,14 +469,14 @@ function applyUnfoldWave(entry, timeSec) {
   const pos = entry.mesh.geometry.attributes.position;
   const base = entry.basePositions;
   const unfold = Math.min(1, entry.progress * 1.15);
-  const creaseAmp = (1 - unfold) * 0.24;
+  const creaseAmp = (1 - unfold) * 0.22;
 
   for (let i = 0; i < pos.count; i++) {
     const x = base[i * 3];
     const y = base[i * 3 + 1];
     const v = Math.min(1, Math.max(0, -y / entry.h));
     const wave = Math.sin(v * Math.PI * 2.4 - timeSec * 4.5) * creaseAmp * (1 - v * 0.35);
-    const curl = Math.pow(v, 2.2) * (1 - unfold) * 0.14;
+    const curl = Math.pow(v, 2.2) * (1 - unfold) * 0.12;
     pos.setXYZ(i, x, y, wave + curl);
   }
   pos.needsUpdate = true;
@@ -495,8 +484,8 @@ function applyUnfoldWave(entry, timeSec) {
 
 function createFeedEntry(item) {
   const isLegend = item.category === "lendaria";
-  const w = isLegend ? 3.65 : 3.45;
-  const h = isLegend ? 2.12 : 1.58;
+  const w = isLegend ? 4.22 : 4.02;
+  const h = isLegend ? 1.88 : 1.48;
 
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -570,7 +559,7 @@ function enqueueEvent(rawEvent) {
     handle: normHandle,
     category,
     tier: rawEvent.tier || "standard",
-    badge: rawEvent.badge || "💬",
+    badge: rawEvent.badge || "",
     avatarImg: rawEvent.avatarImg || null
   };
 
@@ -596,7 +585,7 @@ function startNextPrint() {
   }
   isPrinting = true;
   const item = queue.shift();
-  printDurationMs = item.category === "lendaria" ? 3100 : 2100;
+  printDurationMs = item.category === "lendaria" ? 3000 : 2050;
   printElapsedMs = 0;
   lastProgress = 0.03;
 
@@ -619,11 +608,11 @@ function fitCameraForViewport() {
   renderer.setSize(w, h, false);
 
   camera.aspect = aspect;
-  camera.fov = aspect < 0.85 ? 54 : 44;
+  camera.fov = aspect < 0.85 ? 55 : 44;
   camera.updateProjectionMatrix();
 
-  const zDist = aspect < 0.7 ? 12.2 : aspect < 0.95 ? 10.6 : 8.6;
-  controls.target.set(0, 1.3, -0.7);
+  const zDist = aspect < 0.7 ? 13.4 : aspect < 0.95 ? 11.6 : 9.2;
+  controls.target.set(0, 1.25, -0.7);
   camera.position.set(0, 1.85, zDist);
   controls.update();
 }
@@ -665,7 +654,7 @@ function connectLabServer() {
         enqueueEvent({
           username: msg.username || "viewer",
           tier: msg.tier || "standard",
-          badge: msg.badge || "💬",
+          badge: msg.badge || "",
           avatarImg
         });
         updateHud();
@@ -714,10 +703,10 @@ applyHandleBtn?.addEventListener("click", () => {
 
 let testIdx = 0;
 const testSamples = [
-  { kind: "chat", username: "bia_live", tier: "standard", badge: "💬" },
-  { kind: "follow", username: "dex_follow", tier: "rose", badge: "➕" },
-  { kind: "gift", username: "rei_vip", tier: "vip", badge: "👑" },
-  { kind: "gift", username: "carlos_galaxia", tier: "legendary", badge: "👑" }
+  { kind: "chat", username: "bia_live", tier: "standard", badge: "" },
+  { kind: "follow", username: "dex_follow", tier: "rose", badge: "" },
+  { kind: "gift", username: "rei_vip", tier: "vip", badge: "" },
+  { kind: "gift", username: "carlos_galaxia", tier: "legendary", badge: "" }
 ];
 testPrintBtn?.addEventListener("click", () => {
   const raw = (handleInputEl?.value || "").trim().replace(/^@+/, "");
@@ -754,7 +743,6 @@ function animate() {
     activeEntry.mesh.scale.y = activeEntry.progress;
     applyUnfoldWave(activeEntry, t);
 
-    // Avanço sincronizado: 1 unidade de altura do cartão = 1 unidade no papel
     const deltaWorldY = deltaP * activeEntry.h;
     feedPaperTex.offset.y -= deltaWorldY / PAPER_HEIGHT;
 
@@ -765,8 +753,7 @@ function animate() {
     const stepNum = Math.min(12, Math.max(1, Math.ceil(p * 12)));
     printingPill.textContent = `Printing ${activeEntry.item.handle} • ${stepNum}/12`;
 
-    // Cabeça térmica deslizando na frente da barra + pulso do feixe
-    printHeadGroup.position.x = Math.sin(t * 32) * 1.78;
+    printHeadGroup.position.x = Math.sin(t * 32) * 2.08;
     headBeam.scale.x = 0.85 + Math.sin(t * 48) * 0.22;
     headLedMat.color.setHex(Math.floor(t * 14) % 2 === 0 ? 0xfacc15 : 0x78350f);
 
@@ -788,7 +775,6 @@ function animate() {
     headLedMat.color.setHex(isPaused ? 0xef4444 : 0x4ade80);
   }
 
-  // Onda leve no papel apenas durante a impressão
   const pAttr = feedPaperGeo.attributes.position;
   const waveAmp = isPrinting ? 0.022 : 0.0;
   for (let i = 0; i < pAttr.count; i++) {
