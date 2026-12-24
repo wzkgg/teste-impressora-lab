@@ -18,7 +18,6 @@ const testPrintBtn = document.getElementById("test-print-btn");
 const clearQueueBtn = document.getElementById("clear-queue-btn");
 
 const urlParams = new URLSearchParams(window.location.search);
-let viewMode = urlParams.get("view") === "desk" ? "desk" : "feed";
 
 const CATEGORY_CONFIG = {
   comentario: {
@@ -27,8 +26,7 @@ const CATEGORY_CONFIG = {
     priority: 3,
     frameColor: "#f8fafc",
     borderColor: "#94a3b8",
-    cooldownMs: 120000,
-    soundPreset: "comment"
+    cooldownMs: 120000
   },
   colorida: {
     id: "colorida",
@@ -36,35 +34,23 @@ const CATEGORY_CONFIG = {
     priority: 2,
     frameColor: "#e0f2fe",
     borderColor: "#38bdf8",
-    cooldownMs: 0,
-    soundPreset: "color"
-  },
-  especial: {
-    id: "especial",
-    label: "Especial",
-    priority: 2,
-    frameColor: "#f1f5f9",
-    borderColor: "#cbd5e1",
-    cooldownMs: 0,
-    soundPreset: "special"
+    cooldownMs: 0
   },
   premium: {
     id: "premium",
-    label: "VIP",
+    label: "Gold Frame",
     priority: 1,
     frameColor: "#fffbeb",
     borderColor: "#f59e0b",
-    cooldownMs: 0,
-    soundPreset: "premium"
+    cooldownMs: 0
   },
   lendaria: {
     id: "lendaria",
     label: "Legendary",
     priority: 1,
-    frameColor: "#181512",
+    frameColor: "#14110b",
     borderColor: "#facc15",
-    cooldownMs: 0,
-    soundPreset: "legendary"
+    cooldownMs: 0
   }
 };
 
@@ -75,20 +61,16 @@ function mapServerTierToCategory(tier, badge = "") {
   return "comentario";
 }
 
-function resolveCategory({ category, tier, badge, coins = 0, isGift = false }) {
+function resolveCategory({ category, tier, badge }) {
   if (category && CATEGORY_CONFIG[category]) return category;
-  if (tier || badge) return mapServerTierToCategory(tier, badge);
-  if (!isGift && coins <= 0) return "comentario";
-  if (coins >= 1000) return "lendaria";
-  if (coins >= 100) return "premium";
-  if (coins >= 10) return "especial";
-  return "colorida";
+  return mapServerTierToCategory(tier, badge);
 }
 
-document.documentElement.style.background = "#181a22";
+// --- BASE VISUAL (SEM FAIXAS) ---
+document.documentElement.style.background = "#1b120c";
 document.body.style.margin = "0";
 document.body.style.overflow = "hidden";
-document.body.style.background = "#181a22";
+document.body.style.background = "#1b120c";
 if (container) {
   container.style.position = "fixed";
   container.style.inset = "0";
@@ -96,12 +78,12 @@ if (container) {
   container.style.height = "100dvh";
 }
 
+// --- CONTROLES DO TOPO ---
 const topControlsBar = document.createElement("div");
-topControlsBar.id = "top-controls-bar";
 Object.assign(topControlsBar.style, {
   position: "fixed",
-  top: "calc(14px + env(safe-area-inset-top, 0px))",
-  right: "calc(14px + env(safe-area-inset-right, 0px))",
+  top: "calc(12px + env(safe-area-inset-top, 0px))",
+  right: "calc(12px + env(safe-area-inset-right, 0px))",
   zIndex: "60",
   display: "flex",
   alignItems: "center",
@@ -109,33 +91,15 @@ Object.assign(topControlsBar.style, {
 });
 document.body.appendChild(topControlsBar);
 
-const viewModeBtn = document.createElement("button");
-viewModeBtn.id = "view-mode-btn";
-viewModeBtn.type = "button";
-viewModeBtn.textContent = viewMode === "feed" ? "Mesa" : "Feed 3D";
-Object.assign(viewModeBtn.style, {
-  height: "36px",
-  padding: "0 12px",
-  borderRadius: "999px",
-  border: "1px solid rgba(255,255,255,0.25)",
-  background: "rgba(24,24,29,0.92)",
-  color: "#f8fafc",
-  fontSize: "12px",
-  fontWeight: "700",
-  cursor: "pointer"
-});
-topControlsBar.appendChild(viewModeBtn);
-
 const hudToggleBtn = document.createElement("button");
-hudToggleBtn.id = "hud-toggle-btn-runtime";
 hudToggleBtn.type = "button";
 hudToggleBtn.textContent = "👁";
 Object.assign(hudToggleBtn.style, {
   width: "36px",
   height: "36px",
   borderRadius: "999px",
-  border: "1px solid rgba(255,255,255,0.25)",
-  background: "rgba(24,24,29,0.92)",
+  border: "1px solid rgba(255,255,255,0.22)",
+  background: "rgba(22,16,12,0.9)",
   color: "#f8fafc",
   fontSize: "15px",
   cursor: "pointer"
@@ -143,37 +107,28 @@ Object.assign(hudToggleBtn.style, {
 if (existingHudToggleBtn) existingHudToggleBtn.style.display = "none";
 topControlsBar.appendChild(hudToggleBtn);
 
-const tickerBanner = document.createElement("div");
-Object.assign(tickerBanner.style, {
+const printingPill = document.createElement("div");
+Object.assign(printingPill.style, {
   position: "fixed",
-  top: "calc(62px + env(safe-area-inset-top, 0px))",
+  top: "calc(58px + env(safe-area-inset-top, 0px))",
   left: "50%",
   transform: "translateX(-50%)",
   zIndex: "45",
   padding: "7px 16px",
   borderRadius: "999px",
-  background: "rgba(15, 18, 26, 0.94)",
-  border: "1px solid rgba(250, 204, 21, 0.55)",
+  background: "rgba(18, 13, 10, 0.92)",
+  border: "1px solid rgba(250, 204, 21, 0.65)",
   color: "#fef08a",
-  fontSize: "13px",
+  fontSize: "12px",
   fontWeight: "800",
   display: "none",
   whiteSpace: "nowrap",
   pointerEvents: "none"
 });
-document.body.appendChild(tickerBanner);
+document.body.appendChild(printingPill);
 
-let tickerTimer = null;
-function showTicker(text) {
-  tickerBanner.textContent = text;
-  tickerBanner.style.display = "block";
-  clearTimeout(tickerTimer);
-  tickerTimer = setTimeout(() => {
-    tickerBanner.style.display = "none";
-  }, 2400);
-}
-
-const ambientAudio = (() => {
+// --- ÁUDIO LEVE DE IMPRESSORA TÉRMICA ---
+const printerAudio = (() => {
   let ctx = null;
   let sfxGain = null;
   let isMuted = false;
@@ -184,11 +139,11 @@ const ambientAudio = (() => {
     if (!AudioCtx) return;
     ctx = new AudioCtx();
     sfxGain = ctx.createGain();
-    sfxGain.gain.value = 0.72;
+    sfxGain.gain.value = 0.65;
     sfxGain.connect(ctx.destination);
   }
 
-  function playPrintPass(durationMs = 1350) {
+  function playPass(durationMs = 1900) {
     ensureCtx();
     if (!ctx || !sfxGain || isMuted) return;
     const now = ctx.currentTime;
@@ -197,24 +152,25 @@ const ambientAudio = (() => {
     const len = Math.max(1, Math.floor(ctx.sampleRate * totalSec));
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const ch = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * 0.35;
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * 0.32;
+
     const src = ctx.createBufferSource();
     src.buffer = buf;
 
-    const filter = ctx.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.setValueAtTime(1950, now);
-    filter.Q.value = 1.8;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(1850, now);
+    bp.Q.value = 1.9;
 
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.055, now + 0.06);
-    gain.gain.setValueAtTime(0.045, now + totalSec * 0.85);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + totalSec);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.05, now + 0.06);
+    g.gain.setValueAtTime(0.04, now + totalSec * 0.85);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + totalSec);
 
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(sfxGain);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(sfxGain);
     src.start(now);
     src.stop(now + totalSec + 0.02);
   }
@@ -226,8 +182,8 @@ const ambientAudio = (() => {
     width: "36px",
     height: "36px",
     borderRadius: "999px",
-    border: "1px solid rgba(255,255,255,0.25)",
-    background: "rgba(24,24,29,0.92)",
+    border: "1px solid rgba(255,255,255,0.22)",
+    background: "rgba(22,16,12,0.9)",
     color: "#f8fafc",
     fontSize: "15px",
     cursor: "pointer"
@@ -240,82 +196,139 @@ const ambientAudio = (() => {
   });
   topControlsBar.appendChild(btn);
 
-  return { playPrintPass };
+  return { playPass };
 })();
 
+// --- CENA 3D (OTIMIZADA PARA GALAXY A07) ---
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x181a22);
+scene.background = new THREE.Color(0x1b120c);
 
-const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 80);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 60);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: "low-power"
+});
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.25;
+renderer.toneMappingExposure = 1.18;
 container.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
+controls.enablePan = false;
+controls.minDistance = 5.2;
+controls.maxDistance = 15.0;
+controls.maxPolarAngle = Math.PI * 0.52;
 
-scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e202a, 1.4));
-const keyLight = new THREE.DirectionalLight(0xfffbeb, 2.0);
-keyLight.position.set(2, 7, 8);
+scene.add(new THREE.HemisphereLight(0xfff1d6, 0x2b180d, 1.35));
+const keyLight = new THREE.DirectionalLight(0xffdfb0, 1.9);
+keyLight.position.set(3.2, 7.5, 6.0);
 scene.add(keyLight);
 
-const deskSceneGroup = new THREE.Group();
-scene.add(deskSceneGroup);
-const deskTop = new THREE.Mesh(
-  new THREE.BoxGeometry(8.4, 0.16, 2.95),
-  new THREE.MeshStandardMaterial({ color: 0x7c8088, roughness: 0.72 })
+// Fundo de madeira quente simples (1 draw call, sem repeat pesado)
+function createWarmWoodTexture() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#824622";
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 4; i++) {
+    const x = i * 64;
+    ctx.fillStyle = i % 2 === 0 ? "rgba(55,24,10,0.22)" : "rgba(255,195,130,0.06)";
+    ctx.fillRect(x, 0, 64, 256);
+    ctx.fillStyle = "rgba(24,11,5,0.38)";
+    ctx.fillRect(x, 0, 2, 256);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
+}
+
+const woodWall = new THREE.Mesh(
+  new THREE.PlaneGeometry(24, 18),
+  new THREE.MeshBasicMaterial({ map: createWarmWoodTexture() })
 );
-deskTop.position.set(0, 1.62, -0.85);
-deskSceneGroup.add(deskTop);
+woodWall.position.set(0, 1.5, -1.75);
+scene.add(woodWall);
 
-const feedSceneGroup = new THREE.Group();
-feedSceneGroup.position.set(0, 2.1, -1.0);
-scene.add(feedSceneGroup);
+// --- IMPRESSORA FEED 3D ---
+const feedGroup = new THREE.Group();
+feedGroup.position.set(0, 1.65, -0.7);
+feedGroup.rotation.x = -0.12;
+scene.add(feedGroup);
 
-const railMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.5, roughness: 0.35 });
+const railMat = new THREE.MeshStandardMaterial({ color: 0x16171d, metalness: 0.55, roughness: 0.35 });
+const trimMat = new THREE.MeshStandardMaterial({ color: 0x525d6d, metalness: 0.65, roughness: 0.3 });
+
 [-2.22, 2.22].forEach((x) => {
   const rail = new THREE.Mesh(new THREE.BoxGeometry(0.36, 8.8, 0.42), railMat);
-  rail.position.set(x, 0, -0.14);
-  feedSceneGroup.add(rail);
+  rail.position.set(x, -0.2, -0.12);
+  feedGroup.add(rail);
+
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 8.6, 0.46), trimMat);
+  trim.position.set(x > 0 ? x - 0.18 : x + 0.18, -0.2, -0.1);
+  feedGroup.add(trim);
 });
 
-const headBarGroup = new THREE.Group();
-headBarGroup.position.set(0, 2.92, 0.32);
-feedSceneGroup.add(headBarGroup);
+const SLOT_TOP_Y = 2.66;
 
-const headBar = new THREE.Mesh(
-  new THREE.BoxGeometry(4.92, 0.66, 0.72),
-  new THREE.MeshStandardMaterial({ color: 0x11131a, roughness: 0.38 })
+const gantryGroup = new THREE.Group();
+gantryGroup.position.set(0, 2.95, 0.32);
+feedGroup.add(gantryGroup);
+
+const gantryBody = new THREE.Mesh(
+  new THREE.BoxGeometry(5.02, 0.66, 0.74),
+  new THREE.MeshStandardMaterial({ color: 0x14161c, metalness: 0.35, roughness: 0.45 })
 );
-headBarGroup.add(headBar);
+gantryGroup.add(gantryBody);
 
-const feedLedMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
-const feedLed = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), feedLedMat);
-feedLed.position.set(2.05, 0, 0.38);
-headBarGroup.add(feedLed);
-
-const printHeadCarrier = new THREE.Mesh(
-  new THREE.BoxGeometry(0.95, 0.28, 0.26),
-  new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.9 })
+const rod = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.055, 0.055, 4.42, 12),
+  new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.25 })
 );
-printHeadCarrier.position.set(0, -0.32, 0.25);
-headBarGroup.add(printHeadCarrier);
+rod.rotation.z = Math.PI / 2;
+rod.position.set(0, -0.26, 0.32);
+gantryGroup.add(rod);
 
+// "Pauzinho" / cabeça térmica móvel
+const printHeadGroup = new THREE.Group();
+printHeadGroup.position.set(0, -0.28, 0.36);
+gantryGroup.add(printHeadGroup);
+
+const headHousing = new THREE.Mesh(
+  new THREE.BoxGeometry(0.44, 0.38, 0.3),
+  new THREE.MeshStandardMaterial({ color: 0x111318, metalness: 0.45, roughness: 0.35 })
+);
+printHeadGroup.add(headHousing);
+
+const headLedMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+const headLed = new THREE.Mesh(new THREE.CircleGeometry(0.055, 10), headLedMat);
+headLed.position.set(0, 0.02, 0.155);
+printHeadGroup.add(headLed);
+
+const headNozzle = new THREE.Mesh(
+  new THREE.BoxGeometry(0.14, 0.18, 0.14),
+  new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.75, roughness: 0.28 })
+);
+headNozzle.position.set(0, -0.22, -0.02);
+printHeadGroup.add(headNozzle);
+
+// Papel perfurado (travado quando parado)
 function createFeedPaperTexture() {
   const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 1024;
+  c.width = 256;
+  c.height = 512;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#f8fafc";
-  ctx.fillRect(0, 0, 512, 1024);
-  ctx.fillStyle = "#1e293b";
-  for (let y = 24; y < 1024; y += 42) {
+  ctx.fillStyle = "#f7f4ec";
+  ctx.fillRect(0, 0, 256, 512);
+  ctx.fillStyle = "#1f2430";
+  for (let y = 14; y < 512; y += 26) {
     ctx.beginPath();
-    ctx.arc(24, y, 8, 0, Math.PI * 2);
-    ctx.arc(488, y, 8, 0, Math.PI * 2);
+    ctx.arc(14, y, 4.5, 0, Math.PI * 2);
+    ctx.arc(242, y, 4.5, 0, Math.PI * 2);
     ctx.fill();
   }
   const tex = new THREE.CanvasTexture(c);
@@ -326,21 +339,22 @@ function createFeedPaperTexture() {
 
 const feedPaperTex = createFeedPaperTexture();
 const feedPaper = new THREE.Mesh(
-  new THREE.PlaneGeometry(4.12, 8.2),
+  new THREE.PlaneGeometry(4.1, 8.4),
   new THREE.MeshBasicMaterial({ map: feedPaperTex })
 );
-feedPaper.position.set(0, -0.15, -0.02);
-feedSceneGroup.add(feedPaper);
+feedPaper.position.set(0, -0.25, -0.02);
+feedGroup.add(feedPaper);
 
+// Máscara inferior da cor exata do fundo
 const bottomMask = new THREE.Mesh(
-  new THREE.BoxGeometry(5.0, 1.5, 0.45),
-  new THREE.MeshBasicMaterial({ color: 0x181a22 })
+  new THREE.BoxGeometry(5.3, 1.5, 0.5),
+  new THREE.MeshBasicMaterial({ color: 0x1b120c })
 );
-bottomMask.position.set(0, -4.65, 0.16);
-feedSceneGroup.add(bottomMask);
+bottomMask.position.set(0, -4.85, 0.14);
+feedGroup.add(bottomMask);
 
 const feedCardsGroup = new THREE.Group();
-feedSceneGroup.add(feedCardsGroup);
+feedGroup.add(feedCardsGroup);
 const feedEntries = [];
 const avatarCache = new Map();
 
@@ -359,7 +373,7 @@ function loadAvatarImage(url) {
   });
 }
 
-function drawCardProgress(entry) {
+function renderCardTexture(entry) {
   const { canvas, ctx, tex, item, progress } = entry;
   const cfg = CATEGORY_CONFIG[item.category] || CATEGORY_CONFIG.comentario;
   const isLegend = item.category === "lendaria";
@@ -369,28 +383,29 @@ function drawCardProgress(entry) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.strokeStyle = cfg.borderColor;
-  ctx.lineWidth = isLegend ? 20 : 12;
-  ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
+  ctx.lineWidth = isLegend ? 16 : 10;
+  ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
 
-  const revealH = Math.max(18, Math.floor(canvas.height * progress));
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, canvas.width, revealH);
-  ctx.clip();
+  if (isLegend) {
+    ctx.fillStyle = "rgba(250, 204, 21, 0.18)";
+    for (let y = 28; y < canvas.height - 20; y += 22) {
+      for (let x = 28; x < canvas.width - 20; x += 22) {
+        ctx.fillRect(x, y, 4, 4);
+      }
+    }
+  }
 
-  // Badge + categoria
   ctx.fillStyle = isLegend ? "#facc15" : "#0f172a";
-  ctx.font = "900 34px sans-serif";
+  ctx.font = "900 30px sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText(`${item.badge || "•"} ${cfg.label.toUpperCase()}`, 34, 66);
+  ctx.fillText(`${item.badge || "•"} ${cfg.label.toUpperCase()}`, 28, 56);
 
-  // Avatar real vindo do server.js
-  const avSize = 148;
-  const avX = 36;
-  const avY = 98;
+  const avSize = 128;
+  const avX = 30;
+  const avY = 82;
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(avX, avY, avSize, avSize, 26);
+  ctx.roundRect(avX, avY, avSize, avSize, 22);
   ctx.clip();
   if (item.avatarImg) {
     ctx.drawImage(item.avatarImg, avX, avY, avSize, avSize);
@@ -400,58 +415,68 @@ function drawCardProgress(entry) {
   }
   ctx.restore();
 
-  // @username
   ctx.fillStyle = isLegend ? "#fef9c3" : "#0f172a";
-  ctx.font = "800 42px sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText(item.handle, avX + avSize + 28, avY + 66);
+  ctx.font = "800 36px sans-serif";
+  ctx.fillText(item.handle, avX + avSize + 24, avY + 56);
 
   ctx.fillStyle = isLegend ? "#fde047" : "#475569";
-  ctx.font = "700 28px sans-serif";
-  ctx.fillText(`TIER: ${(item.tier || "standard").toUpperCase()}`, avX + avSize + 28, avY + 118);
-
-  ctx.restore();
+  ctx.font = "700 24px sans-serif";
+  ctx.fillText(`TIER: ${(item.tier || "standard").toUpperCase()}`, avX + avSize + 24, avY + 102);
 
   if (progress < 1) {
-    ctx.fillStyle = isLegend ? "#fde047" : "#38bdf8";
-    ctx.fillRect(12, revealH - 8, canvas.width - 24, 10);
+    const grad = ctx.createLinearGradient(0, canvas.height - 30, 0, canvas.height);
+    grad.addColorStop(0, "rgba(0,0,0,0)");
+    grad.addColorStop(1, isLegend ? "rgba(250,204,21,0.55)" : "rgba(56,189,248,0.45)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, canvas.height - 30, canvas.width, 30);
   }
 
   tex.needsUpdate = true;
 }
 
+function createTopAnchoredPlane(w, h) {
+  const geo = new THREE.PlaneGeometry(w, h);
+  geo.translate(0, -h * 0.5, 0);
+  return geo;
+}
+
 function createFeedEntry(item) {
   const isLegend = item.category === "lendaria";
   const w = isLegend ? 3.65 : 3.45;
-  const h = isLegend ? 2.15 : 1.62;
+  const h = isLegend ? 2.12 : 1.58;
 
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(w * 200);
-  canvas.height = Math.round(h * 200);
+  canvas.width = 512;
+  canvas.height = Math.round(512 * (h / w));
   const ctx = canvas.getContext("2d");
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
 
+  const pivot = new THREE.Group();
+  pivot.position.set(0, SLOT_TOP_Y, 0.05);
+
   const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, h),
+    createTopAnchoredPlane(w, h),
     new THREE.MeshBasicMaterial({ map: tex, transparent: true })
   );
-  mesh.position.set(0, 2.58 - h * 0.5, 0.05);
-  feedCardsGroup.add(mesh);
+  mesh.scale.y = 0.03;
+  pivot.add(mesh);
+  feedCardsGroup.add(pivot);
 
-  const entry = { mesh, canvas, ctx, tex, w, h, item, progress: 0.08 };
-  drawCardProgress(entry);
+  const entry = { pivot, mesh, canvas, ctx, tex, w, h, item, progress: 0.03 };
+  renderCardTexture(entry);
   feedEntries.unshift(entry);
 
-  while (feedEntries.length > 5) {
+  while (feedEntries.length > 4) {
     const old = feedEntries.pop();
-    feedCardsGroup.remove(old.mesh);
+    feedCardsGroup.remove(old.pivot);
     old.tex.dispose();
     old.mesh.material.dispose();
   }
   return entry;
 }
 
+// --- FILA E EVENTOS ---
 const queue = [];
 const commentCooldownByUser = new Map();
 let isPaused = false;
@@ -459,7 +484,8 @@ let isPrinting = false;
 let totalPrinted = 0;
 let activeEntry = null;
 let printElapsedMs = 0;
-let printDurationMs = 1350;
+let printDurationMs = 1950;
+let lastProgress = 0;
 
 function enqueueEvent(rawEvent) {
   const rawUser = String(rawEvent.username || rawEvent.handle || "viewer").trim();
@@ -482,14 +508,12 @@ function enqueueEvent(rawEvent) {
     avatarImg: rawEvent.avatarImg || null
   };
 
-  if (cfg.priority === 3) {
-    queue.push(item);
-  } else {
+  if (cfg.priority === 3) queue.push(item);
+  else {
     let idx = queue.findIndex((q) => CATEGORY_CONFIG[q.category].priority > cfg.priority);
     if (idx === -1) idx = queue.length;
     queue.splice(idx, 0, item);
   }
-  showTicker(`${item.badge} ${normHandle} entrou na fila`);
   return true;
 }
 
@@ -500,35 +524,46 @@ function updateHud() {
 
 function startNextPrint() {
   if (isPaused || isPrinting || queue.length === 0) {
+    printingPill.style.display = "none";
     updateHud();
     return;
   }
   isPrinting = true;
   const item = queue.shift();
-  printDurationMs = item.category === "lendaria" ? 2100 : 1350;
+  printDurationMs = item.category === "lendaria" ? 2800 : 1900;
   printElapsedMs = 0;
+  lastProgress = 0.03;
 
   activeEntry = createFeedEntry(item);
-  ambientAudio.playPrintPass(printDurationMs);
+  printingPill.textContent = `Printing ${item.handle} • 1/12`;
+  printingPill.style.display = "block";
+  printerAudio.playPass(printDurationMs);
   updateHud();
 }
 
-function syncViewMode() {
-  const isFeed = viewMode === "feed";
-  deskSceneGroup.visible = !isFeed;
-  feedSceneGroup.visible = isFeed;
-  viewModeBtn.textContent = isFeed ? "Mesa" : "Feed 3D";
-  controls.target.set(0, isFeed ? 1.65 : 3.4, -1.0);
-  camera.position.set(0, isFeed ? 1.85 : 4.0, isFeed ? 7.4 : 12.2);
+// --- ENQUADRAMENTO ADAPTADO PARA GALAXY A07 ---
+function fitCameraForViewport() {
+  const w = Math.max(window.innerWidth, 1);
+  const h = Math.max(window.innerHeight, 1);
+  const aspect = w / h;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h, false);
+
+  camera.aspect = aspect;
+  camera.fov = aspect < 0.85 ? 54 : 44;
+  camera.updateProjectionMatrix();
+
+  const zDist = aspect < 0.7 ? 12.2 : aspect < 0.95 ? 10.6 : 8.6;
+  controls.target.set(0, 1.3, -0.7);
+  camera.position.set(0, 1.85, zDist);
   controls.update();
 }
-syncViewMode();
+fitCameraForViewport();
+window.addEventListener("resize", fitCameraForViewport);
 
-viewModeBtn.addEventListener("click", () => {
-  viewMode = viewMode === "feed" ? "desk" : "feed";
-  syncViewMode();
-});
-
+// --- WEBSOCKET LOCAL ---
 const LAB_WS_URL = urlParams.get("ws") || "ws://localhost:3001";
 let labSocket = null;
 function connectLabServer() {
@@ -575,11 +610,12 @@ function connectLabServer() {
 }
 connectLabServer();
 
+// --- BOTÕES DO HUD ---
 let hudHidden = false;
 hudToggleBtn.addEventListener("click", () => {
   hudHidden = !hudHidden;
   hudToggleBtn.textContent = hudHidden ? "🙈" : "👁";
-  [counterEl, queuePillEl, drawerEl, drawerToggleBtn, restorePillEl, tickerBanner].forEach((el) => {
+  [counterEl, queuePillEl, drawerEl, drawerToggleBtn, restorePillEl, printingPill].forEach((el) => {
     if (!el) return;
     el.style.visibility = hudHidden ? "hidden" : "";
   });
@@ -610,15 +646,15 @@ applyHandleBtn?.addEventListener("click", () => {
 });
 
 let testIdx = 0;
-const testKinds = [
+const testSamples = [
   { kind: "chat", username: "bia_live", tier: "standard", badge: "💬" },
   { kind: "follow", username: "dex_follow", tier: "rose", badge: "➕" },
   { kind: "gift", username: "rei_vip", tier: "vip", badge: "👑" },
-  { kind: "gift", username: "mito_legend", tier: "legendary", badge: "👑" }
+  { kind: "gift", username: "carlos_galaxia", tier: "legendary", badge: "👑" }
 ];
 testPrintBtn?.addEventListener("click", () => {
   const raw = (handleInputEl?.value || "").trim().replace(/^@+/, "");
-  const sample = testKinds[testIdx++ % testKinds.length];
+  const sample = testSamples[testIdx++ % testSamples.length];
   const username = raw || sample.username;
 
   if (labSocket?.readyState === WebSocket.OPEN) {
@@ -629,17 +665,10 @@ testPrintBtn?.addEventListener("click", () => {
   updateHud();
   startNextPrint();
 });
-
 clearQueueBtn?.addEventListener("click", () => {
   queue.length = 0;
   if (labSocket?.readyState === WebSocket.OPEN) labSocket.send(JSON.stringify({ type: "CLEAR_QUEUE" }));
   updateHud();
-});
-
-window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
 const clock = new THREE.Clock();
@@ -651,35 +680,46 @@ function animate() {
   if (isPrinting && activeEntry) {
     printElapsedMs += dt * 1000;
     const p = Math.min(1, printElapsedMs / printDurationMs);
-    activeEntry.progress = Math.max(0.08, p);
-    drawCardProgress(activeEntry);
+    const deltaP = Math.max(0, p - lastProgress);
+    lastProgress = p;
 
-    printHeadCarrier.position.x = Math.sin(t * 28) * 1.55;
-    headBarGroup.position.y = 2.92 + Math.sin(t * 55) * 0.015;
-    feedLedMat.color.setHex(Math.floor(t * 10) % 2 === 0 ? 0xf59e0b : 0x78350f);
+    activeEntry.progress = Math.max(0.03, p);
+    activeEntry.mesh.scale.y = activeEntry.progress;
+
+    // Avanço métrico do papel: só anda o equivalente ao cartão que está saindo
+    feedPaperTex.offset.y -= deltaP * (activeEntry.h / 2.2);
+
+    if (Math.floor(p * 20) !== Math.floor((p - deltaP) * 20)) {
+      renderCardTexture(activeEntry);
+    }
+
+    const stepNum = Math.min(12, Math.max(1, Math.ceil(p * 12)));
+    printingPill.textContent = `Printing ${activeEntry.item.handle} • ${stepNum}/12`;
+
+    printHeadGroup.position.x = Math.sin(t * 28) * 1.65;
+    headLedMat.color.setHex(Math.floor(t * 12) % 2 === 0 ? 0xfacc15 : 0x78350f);
 
     if (p >= 1) {
+      activeEntry.mesh.scale.y = 1;
+      renderCardTexture(activeEntry);
       totalPrinted += 1;
       activeEntry = null;
       isPrinting = false;
+      printingPill.style.display = "none";
       updateHud();
       startNextPrint();
     }
   } else {
-    printHeadCarrier.position.x *= 0.85;
-    headBarGroup.position.y = 2.92;
-    feedLedMat.color.setHex(isPaused ? 0xef4444 : 0x4ade80);
+    printHeadGroup.position.x *= 0.86;
+    headLedMat.color.setHex(isPaused ? 0xef4444 : 0x4ade80);
   }
 
-  if (viewMode === "feed") {
-    feedPaperTex.offset.y -= dt * (isPrinting ? 0.65 : 0.05);
-    let yCursor = 2.55;
-    for (let i = 0; i < feedEntries.length; i++) {
-      const e = feedEntries[i];
-      const target = yCursor - e.h * 0.5;
-      e.mesh.position.y += (target - e.mesh.position.y) * 0.16;
-      yCursor -= e.h + 0.24;
-    }
+  let cursorTopY = SLOT_TOP_Y;
+  for (let i = 0; i < feedEntries.length; i++) {
+    const e = feedEntries[i];
+    e.pivot.position.y += (cursorTopY - e.pivot.position.y) * 0.18;
+    const visibleH = e.h * (e === activeEntry ? e.progress : 1);
+    cursorTopY -= visibleH + 0.24;
   }
 
   controls.update();
