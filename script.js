@@ -22,17 +22,18 @@ const urlParams = new URLSearchParams(window.location.search);
 const SIZE_LOCK = {
   railX: 2.54,
   gantryWidth: 5.68,
+  gantryY: 2.95,
   paperWidth: 4.72,
-  paperHeight: 16.5,
-  paperY: -2.5,
+  paperHeight: 13.6,
+  paperY: -2.15,
   slotTopY: 2.62,
   maxVisibleCards: 4,
   cardGap: 0.22,
   cardSizes: {
-    comentar: { width: 4.18, height: 1.52 },
-    seguir: { width: 4.22, height: 1.58 },
-    vip: { width: 4.28, height: 1.72 },
-    lendario: { width: 4.38, height: 2.48 }
+    comentar: { width: 4.16, height: 1.52 },
+    seguir: { width: 4.2, height: 1.58 },
+    vip: { width: 4.26, height: 1.72 },
+    lendario: { width: 4.34, height: 2.42 }
   },
   cameraPortraitZ: 13.4,
   cameraMidZ: 11.6,
@@ -79,7 +80,7 @@ const EVENT_CLASSES = {
     accent: "#94a3b8",
     beamHex: 0x94a3b8,
     borderWidth: 9,
-    durationMs: 1750,
+    durationMs: 1650,
     cooldownMs: 120000
   }),
   seguir: new PrinterEventClass({
@@ -90,7 +91,7 @@ const EVENT_CLASSES = {
     accent: "#38bdf8",
     beamHex: 0x38bdf8,
     borderWidth: 11,
-    durationMs: 1950
+    durationMs: 1850
   }),
   vip: new PrinterEventClass({
     id: "vip",
@@ -100,7 +101,7 @@ const EVENT_CLASSES = {
     accent: "#f59e0b",
     beamHex: 0xf59e0b,
     borderWidth: 14,
-    durationMs: 2350,
+    durationMs: 2200,
     cutSnap: true
   }),
   lendario: new PrinterEventClass({
@@ -111,7 +112,7 @@ const EVENT_CLASSES = {
     accent: "#fde047",
     beamHex: 0xfacc15,
     borderWidth: 16,
-    durationMs: 2950,
+    durationMs: 2750,
     dotPattern: true,
     cutSnap: true
   })
@@ -144,15 +145,7 @@ if (container) {
   container.style.height = "100dvh";
 }
 
-if (counterEl) {
-  counterEl.style.marginRight = "96px";
-  counterEl.style.maxWidth = "calc(100vw - 180px)";
-  counterEl.style.overflow = "hidden";
-  counterEl.style.textOverflow = "ellipsis";
-  counterEl.style.whiteSpace = "nowrap";
-}
-
-// --- CONTROLES DO TOPO ---
+// --- HUD DO TOPO ---
 const topControlsBar = document.createElement("div");
 Object.assign(topControlsBar.style, {
   position: "fixed",
@@ -165,22 +158,17 @@ Object.assign(topControlsBar.style, {
 });
 document.body.appendChild(topControlsBar);
 
-const overlayModeBtn = document.createElement("button");
-overlayModeBtn.type = "button";
-overlayModeBtn.textContent = "REC";
-overlayModeBtn.title = "Modo overlay para gravação";
-Object.assign(overlayModeBtn.style, {
-  height: "36px",
-  padding: "0 10px",
-  borderRadius: "999px",
-  border: "1px solid rgba(255,255,255,0.22)",
-  background: "rgba(22,16,12,0.92)",
-  color: "#fef08a",
-  fontSize: "11px",
-  fontWeight: "800",
-  cursor: "pointer"
-});
-topControlsBar.appendChild(overlayModeBtn);
+if (counterEl) {
+  Object.assign(counterEl.style, {
+    position: "fixed",
+    top: "calc(12px + env(safe-area-inset-top, 0px))",
+    right: "calc(104px + env(safe-area-inset-right, 0px))",
+    left: "auto",
+    margin: "0",
+    zIndex: "55",
+    whiteSpace: "nowrap"
+  });
+}
 
 const hudToggleBtn = document.createElement("button");
 hudToggleBtn.type = "button";
@@ -237,7 +225,7 @@ const printerAudio = (() => {
     sfxGain.connect(ctx.destination);
   }
 
-  function playPass(durationMs = 2100) {
+  function playPass(durationMs = 2000) {
     ensureCtx();
     if (!ctx || !sfxGain || isMuted) return;
     const now = ctx.currentTime;
@@ -246,20 +234,20 @@ const printerAudio = (() => {
     const len = Math.max(1, Math.floor(ctx.sampleRate * totalSec));
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const ch = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * 0.32;
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * 0.3;
 
     const src = ctx.createBufferSource();
     src.buffer = buf;
 
     const bp = ctx.createBiquadFilter();
     bp.type = "bandpass";
-    bp.frequency.setValueAtTime(1920, now);
+    bp.frequency.setValueAtTime(1900, now);
     bp.Q.value = 2.0;
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.055, now + 0.05);
-    g.gain.setValueAtTime(0.042, now + totalSec * 0.88);
+    g.gain.linearRampToValueAtTime(0.05, now + 0.05);
+    g.gain.setValueAtTime(0.038, now + totalSec * 0.88);
     g.gain.exponentialRampToValueAtTime(0.0001, now + totalSec);
 
     src.connect(bp);
@@ -275,15 +263,15 @@ const printerAudio = (() => {
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     osc.type = "triangle";
-    osc.frequency.setValueAtTime(920, now);
-    osc.frequency.exponentialRampToValueAtTime(180, now + 0.07);
+    osc.frequency.setValueAtTime(840, now);
+    osc.frequency.exponentialRampToValueAtTime(200, now + 0.06);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.08, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+    g.gain.setValueAtTime(0.06, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
     osc.connect(g);
     g.connect(sfxGain);
     osc.start(now);
-    osc.stop(now + 0.08);
+    osc.stop(now + 0.07);
   }
 
   const btn = document.createElement("button");
@@ -369,17 +357,17 @@ const railMat = new THREE.MeshStandardMaterial({ color: 0x16171d, metalness: 0.5
 const trimMat = new THREE.MeshStandardMaterial({ color: 0x525d6d, metalness: 0.65, roughness: 0.3 });
 
 [-SIZE_LOCK.railX, SIZE_LOCK.railX].forEach((x) => {
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.38, 14.5, 0.44), railMat);
-  rail.position.set(x, -1.8, -0.12);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.38, 12.2, 0.44), railMat);
+  rail.position.set(x, -1.6, -0.12);
   feedGroup.add(rail);
 
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 14.3, 0.48), trimMat);
-  trim.position.set(x > 0 ? x - 0.19 : x + 0.19, -1.8, -0.1);
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 12.0, 0.48), trimMat);
+  trim.position.set(x > 0 ? x - 0.19 : x + 0.19, -1.6, -0.1);
   feedGroup.add(trim);
 });
 
 const gantryGroup = new THREE.Group();
-gantryGroup.position.set(0, 2.95, 0.38);
+gantryGroup.position.set(0, SIZE_LOCK.gantryY, 0.38);
 feedGroup.add(gantryGroup);
 
 const gantryBody = new THREE.Mesh(
@@ -388,21 +376,20 @@ const gantryBody = new THREE.Mesh(
 );
 gantryGroup.add(gantryBody);
 
-// Rolo superior creme semi-escondido atrás da barra
 const supplyRoll = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.55, 0.55, SIZE_LOCK.paperWidth, 16),
+  new THREE.CylinderGeometry(0.45, 0.45, SIZE_LOCK.paperWidth, 16),
   new THREE.MeshStandardMaterial({ color: 0xeae4d7, roughness: 0.85 })
 );
 supplyRoll.rotation.z = Math.PI / 2;
-supplyRoll.position.set(0, 0.45, -0.32);
+supplyRoll.position.set(0, 0.42, -0.34);
 gantryGroup.add(supplyRoll);
 
-// Sombra de contacto logo abaixo da fenda
+// Sombra discreta logo abaixo da fenda, atrás dos cartões
 const slotShadow = new THREE.Mesh(
-  new THREE.PlaneGeometry(SIZE_LOCK.paperWidth, 0.36),
-  new THREE.MeshBasicMaterial({ color: 0x090604, transparent: true, opacity: 0.42 })
+  new THREE.PlaneGeometry(SIZE_LOCK.paperWidth, 0.24),
+  new THREE.MeshBasicMaterial({ color: 0x090604, transparent: true, opacity: 0.25 })
 );
-slotShadow.position.set(0, -0.46, -0.24);
+slotShadow.position.set(0, -0.42, -0.02);
 gantryGroup.add(slotShadow);
 
 const rod = new THREE.Mesh(
@@ -414,7 +401,7 @@ rod.position.set(0, -0.26, 0.42);
 gantryGroup.add(rod);
 
 const printHeadGroup = new THREE.Group();
-printHeadGroup.position.set(0, -0.28, 0.48);
+printHeadGroup.position.set(0, -0.28, 0.52);
 gantryGroup.add(printHeadGroup);
 
 const headHousing = new THREE.Mesh(
@@ -428,69 +415,80 @@ const headLed = new THREE.Mesh(new THREE.CircleGeometry(0.065, 12), headLedMat);
 headLed.position.set(0, 0.04, 0.18);
 printHeadGroup.add(headLed);
 
-const headBeamMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 });
-const headBeam = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.06, 0.08), headBeamMat);
+const headBeamMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 });
+const headBeam = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.05, 0.08), headBeamMat);
 headBeam.position.set(0, -0.24, 0.08);
 printHeadGroup.add(headBeam);
 
+// Papel com proporção quadrada de tile para furos redondos sem esticar
+const PAPER_TILE_WORLD_H = 2.4;
 function createRealPaperTexture() {
   const c = document.createElement("canvas");
   c.width = 256;
-  c.height = 512;
+  c.height = 256;
   const ctx = c.getContext("2d");
 
   const grad = ctx.createLinearGradient(0, 0, 256, 0);
-  grad.addColorStop(0, "#d6d0c4");
-  grad.addColorStop(0.09, "#f7f4ec");
-  grad.addColorStop(0.91, "#f7f4ec");
-  grad.addColorStop(1, "#d6d0c4");
+  grad.addColorStop(0, "#d8d2c6");
+  grad.addColorStop(0.08, "#f7f4ec");
+  grad.addColorStop(0.92, "#f7f4ec");
+  grad.addColorStop(1, "#d8d2c6");
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 512);
+  ctx.fillRect(0, 0, 256, 256);
 
-  for (let y = 14; y < 512; y += 26) {
+  // Linha sutil de serrilha
+  ctx.strokeStyle = "rgba(120, 110, 95, 0.25)";
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(24, 128);
+  ctx.lineTo(232, 128);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  for (let y = 32; y < 256; y += 64) {
     ctx.fillStyle = "#1b120c";
     ctx.beginPath();
-    ctx.arc(13, y, 4.6, 0, Math.PI * 2);
-    ctx.arc(243, y, 4.6, 0, Math.PI * 2);
+    ctx.arc(13, y, 5.5, 0, Math.PI * 2);
+    ctx.arc(243, y, 5.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, SIZE_LOCK.paperHeight / PAPER_TILE_WORLD_H);
   return tex;
 }
 
 const feedPaperTex = createRealPaperTexture();
-const feedPaperGeo = new THREE.PlaneGeometry(SIZE_LOCK.paperWidth, SIZE_LOCK.paperHeight, 1, 32);
-const feedPaperBase = feedPaperGeo.attributes.position.array.slice();
 const feedPaper = new THREE.Mesh(
-  feedPaperGeo,
+  new THREE.PlaneGeometry(SIZE_LOCK.paperWidth, SIZE_LOCK.paperHeight),
   new THREE.MeshBasicMaterial({ map: feedPaperTex })
 );
-feedPaper.position.set(0, SIZE_LOCK.paperY, -0.04);
+feedPaper.position.set(0, SIZE_LOCK.paperY, -0.06);
 feedGroup.add(feedPaper);
 
+// Tampa superior discreta (não vira paredão preto)
 const topCover = new THREE.Mesh(
-  new THREE.BoxGeometry(5.95, 2.2, 0.25),
+  new THREE.BoxGeometry(5.95, 0.9, 0.22),
   new THREE.MeshBasicMaterial({ color: 0x1b120c })
 );
-topCover.position.set(0, 4.55, 0.02);
+topCover.position.set(0, 3.85, 0.02);
 feedGroup.add(topCover);
 
 const bottomMask = new THREE.Mesh(
-  new THREE.BoxGeometry(5.95, 2.6, 0.55),
+  new THREE.BoxGeometry(5.95, 2.2, 0.55),
   new THREE.MeshBasicMaterial({ color: 0x1b120c })
 );
-bottomMask.position.set(0, -6.1, 0.16);
+bottomMask.position.set(0, -5.85, 0.22);
 feedGroup.add(bottomMask);
 
-// Geometrias reutilizadas por classe para aliviar o Galaxy A07
 const sharedClassGeos = {};
 const sharedClassBasePos = {};
 for (const key of Object.keys(EVENT_CLASSES)) {
   const cls = EVENT_CLASSES[key];
-  const geo = new THREE.PlaneGeometry(cls.width, cls.height, 1, 18);
+  const geo = new THREE.PlaneGeometry(cls.width, cls.height, 1, 14);
   geo.translate(0, -cls.height * 0.5, 0);
   sharedClassGeos[key] = geo;
   sharedClassBasePos[key] = geo.attributes.position.array.slice();
@@ -501,27 +499,31 @@ feedGroup.add(feedCardsGroup);
 const feedEntries = [];
 const avatarCache = new Map();
 
-function loadAvatarImage(url) {
-  if (!url) return Promise.resolve(null);
-  if (avatarCache.has(url)) return Promise.resolve(avatarCache.get(url));
-  const p = (async () => {
-    try {
-      if (typeof createImageBitmap === "function" && url.startsWith("data:")) {
-        const resp = await fetch(url);
-        const blob = await resp.blob();
-        return await createImageBitmap(blob);
-      }
-    } catch {}
-    return new Promise((resolve) => {
+async function loadAvatarImage(url) {
+  if (!url) return null;
+  if (avatarCache.has(url)) return avatarCache.get(url);
+
+  let loaded = null;
+  try {
+    if (typeof createImageBitmap === "function" && url.startsWith("data:")) {
+      const resp = await fetch(url);
+      const blob = await resp.blob();
+      loaded = await createImageBitmap(blob);
+    }
+  } catch {}
+
+  if (!loaded) {
+    loaded = await new Promise((resolve) => {
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => resolve(img);
       img.onerror = () => resolve(null);
       img.src = url;
     });
-  })();
-  avatarCache.set(url, p);
-  return p;
+  }
+
+  if (loaded) avatarCache.set(url, loaded);
+  return loaded;
 }
 
 function drawAvatarFallback(ctx, x, y, size, handle, accent) {
@@ -532,7 +534,7 @@ function drawAvatarFallback(ctx, x, y, size, handle, accent) {
   ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
   const letra = String(handle || "V").replace(/^@/, "").charAt(0).toUpperCase() || "V";
   ctx.fillStyle = "#f8fafc";
-  ctx.font = "900 92px sans-serif";
+  ctx.font = "900 84px sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(letra, x + size / 2, y + size / 2 + 4);
@@ -574,16 +576,15 @@ function renderCardTexture(entry) {
     ctx.fillRect(14, 14, canvas.width - 28, 14);
   }
 
-  // Foto em cima + @usuario embaixo (proporção compacta)
-  const pad = 18;
-  const labelH = 44;
-  const avSize = Math.max(76, Math.min(canvas.width * 0.34, canvas.height - pad * 2 - labelH - 8));
+  const pad = 16;
+  const labelH = 42;
+  const avSize = Math.max(72, Math.min(canvas.width * 0.32, canvas.height - pad * 2 - labelH - 8));
   const avX = Math.round((canvas.width - avSize) / 2);
   const avY = pad;
 
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(avX, avY, avSize, avSize, 22);
+  ctx.roundRect(avX, avY, avSize, avSize, 20);
   ctx.clip();
   if (item.avatarImg) {
     ctx.drawImage(item.avatarImg, avX, avY, avSize, avSize);
@@ -593,7 +594,7 @@ function renderCardTexture(entry) {
   ctx.restore();
 
   ctx.fillStyle = isDark ? "#fef9c3" : "#0f172a";
-  ctx.font = "900 36px sans-serif";
+  ctx.font = "900 34px sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(item.handle, canvas.width / 2, canvas.height - pad - labelH * 0.45);
@@ -603,7 +604,7 @@ function renderCardTexture(entry) {
 
   if (progress < 1) {
     ctx.fillStyle = cls.accent;
-    ctx.fillRect(0, revealH - 5, canvas.width, 6);
+    ctx.fillRect(0, revealH - 4, canvas.width, 5);
   }
 
   tex.needsUpdate = true;
@@ -612,16 +613,15 @@ function renderCardTexture(entry) {
 function applyUnfoldWave(entry, timeSec) {
   const pos = entry.mesh.geometry.attributes.position;
   const base = entry.basePositions;
-  // Concentra a dobra no início e assenta suavemente acima de 0.85
   const settle = entry.progress > 0.85 ? (1 - entry.progress) / 0.15 : 1;
-  const creaseAmp = (1 - Math.min(1, entry.progress * 1.15)) * 0.2 * Math.max(0, settle);
+  const creaseAmp = (1 - Math.min(1, entry.progress * 1.15)) * 0.12 * Math.max(0, settle);
 
   for (let i = 0; i < pos.count; i++) {
     const x = base[i * 3];
     const y = base[i * 3 + 1];
     const v = Math.min(1, Math.max(0, -y / entry.h));
     const headBias = v < 0.35 ? 1 : Math.max(0, 1 - (v - 0.35) * 1.5);
-    const wave = Math.sin(v * Math.PI * 2.2 - timeSec * 4.2) * creaseAmp * headBias;
+    const wave = Math.sin(v * Math.PI * 2.0 - timeSec * 4.0) * creaseAmp * headBias;
     pos.setXYZ(i, x, y, wave);
   }
   pos.needsUpdate = true;
@@ -640,7 +640,7 @@ function createFeedEntry(item) {
   tex.colorSpace = THREE.SRGBColorSpace;
 
   const pivot = new THREE.Group();
-  pivot.position.set(0, SIZE_LOCK.slotTopY, 0.05);
+  pivot.position.set(0, SIZE_LOCK.slotTopY, 0.06);
 
   const geo = sharedClassGeos[cls.id] || sharedClassGeos.comentar;
   const mesh = new THREE.Mesh(
@@ -850,30 +850,13 @@ connectLabServer();
 
 // --- BOTÕES DO HUD ---
 let hudHidden = false;
-let overlayCleanMode = false;
-
-function applyHudVisibility() {
-  const hideAll = hudHidden;
-  [counterEl, queuePillEl, printingPill].forEach((el) => {
-    if (!el) return;
-    el.style.visibility = hideAll ? "hidden" : "";
-  });
-  [drawerEl, drawerToggleBtn, restorePillEl, statusLineEl].forEach((el) => {
-    if (!el) return;
-    el.style.visibility = hideAll || overlayCleanMode ? "hidden" : "";
-  });
-}
-
-overlayModeBtn.addEventListener("click", () => {
-  overlayCleanMode = !overlayCleanMode;
-  overlayModeBtn.style.borderColor = overlayCleanMode ? "#facc15" : "rgba(255,255,255,0.22)";
-  applyHudVisibility();
-});
-
 hudToggleBtn.addEventListener("click", () => {
   hudHidden = !hudHidden;
   hudToggleBtn.textContent = hudHidden ? "🙈" : "👁";
-  applyHudVisibility();
+  [counterEl, queuePillEl, drawerEl, drawerToggleBtn, restorePillEl, printingPill].forEach((el) => {
+    if (!el) return;
+    el.style.visibility = hudHidden ? "hidden" : "";
+  });
 });
 
 drawerToggleBtn?.addEventListener("click", () => drawerEl?.classList.toggle("is-closed"));
@@ -945,8 +928,9 @@ function animate() {
     activeEntry.mesh.scale.y = activeEntry.progress;
     applyUnfoldWave(activeEntry, t);
 
+    // Mesma direção das fotos (descendo)
     const deltaWorldY = deltaP * activeEntry.h;
-    feedPaperTex.offset.y -= deltaWorldY / SIZE_LOCK.paperHeight;
+    feedPaperTex.offset.y += deltaWorldY / PAPER_TILE_WORLD_H;
 
     if (Math.floor(p * 24) !== Math.floor((p - deltaP) * 24)) {
       renderCardTexture(activeEntry);
@@ -957,7 +941,7 @@ function animate() {
     printingPill.textContent = `Printing ${activeEntry.item.handle} • ${currentLabel}/${totalLabel}`;
 
     printHeadGroup.position.x = Math.sin(t * 32) * 2.08;
-    headBeam.scale.x = 0.85 + Math.sin(t * 48) * 0.22;
+    headBeam.scale.x = 0.85 + Math.sin(t * 48) * 0.2;
     headLedMat.color.setHex(Math.floor(t * 14) % 2 === 0 ? 0xfacc15 : 0x78350f);
 
     if (p >= 1) {
@@ -967,7 +951,7 @@ function animate() {
       renderCardTexture(activeEntry);
 
       if (activeEntry.item.eventClass.cutSnap) {
-        snapTimer = 0.14;
+        snapTimer = 0.1;
         printerAudio.playCutSnap();
       }
 
@@ -985,26 +969,12 @@ function animate() {
     headLedMat.color.setHex(isPaused ? 0xef4444 : 0x4ade80);
   }
 
-  // Micro-recuo / pique de corte no fim de VIP ou Lendário
   if (snapTimer > 0) {
     snapTimer = Math.max(0, snapTimer - dt);
-    const snapOffset = Math.sin((snapTimer / 0.14) * Math.PI) * 0.08;
-    feedCardsGroup.position.y = snapOffset;
-    gantryGroup.position.y = 2.95 + snapOffset * 0.6;
+    feedCardsGroup.position.y = Math.sin((snapTimer / 0.1) * Math.PI) * 0.04;
   } else {
     feedCardsGroup.position.y *= 0.7;
-    gantryGroup.position.y += (2.95 - gantryGroup.position.y) * 0.25;
   }
-
-  const pAttr = feedPaperGeo.attributes.position;
-  const waveAmp = isPrinting ? 0.02 : 0.0;
-  for (let i = 0; i < pAttr.count; i++) {
-    const x = feedPaperBase[i * 3];
-    const y = feedPaperBase[i * 3 + 1];
-    const z = waveAmp ? Math.sin(y * 1.8 - t * 8) * waveAmp : 0;
-    pAttr.setXYZ(i, x, y, z);
-  }
-  pAttr.needsUpdate = true;
 
   let cursorTopY = SIZE_LOCK.slotTopY;
   for (let i = 0; i < feedEntries.length; i++) {
