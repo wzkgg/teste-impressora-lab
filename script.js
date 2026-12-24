@@ -19,7 +19,26 @@ const clearQueueBtn = document.getElementById("clear-queue-btn");
 
 const urlParams = new URLSearchParams(window.location.search);
 
-// Classes explícitas para diferenciar cada tipo de evento
+const SIZE_LOCK = {
+  railX: 2.54,
+  gantryWidth: 5.68,
+  paperWidth: 4.72,
+  paperHeight: 16.5,
+  paperY: -2.5,
+  slotTopY: 2.62,
+  maxVisibleCards: 4,
+  cardGap: 0.22,
+  cardSizes: {
+    comentar: { width: 4.18, height: 1.52 },
+    seguir: { width: 4.22, height: 1.58 },
+    vip: { width: 4.28, height: 1.72 },
+    lendario: { width: 4.38, height: 2.48 }
+  },
+  cameraPortraitZ: 13.4,
+  cameraMidZ: 11.6,
+  cameraLandscapeZ: 9.2
+};
+
 class PrinterEventClass {
   constructor({
     id,
@@ -29,12 +48,12 @@ class PrinterEventClass {
     accent,
     beamHex,
     borderWidth,
-    width,
-    height,
     durationMs,
     dotPattern = false,
+    cutSnap = false,
     cooldownMs = 0
   }) {
+    const dims = SIZE_LOCK.cardSizes[id] || SIZE_LOCK.cardSizes.comentar;
     this.id = id;
     this.priority = priority;
     this.frameColor = frameColor;
@@ -42,10 +61,11 @@ class PrinterEventClass {
     this.accent = accent;
     this.beamHex = beamHex;
     this.borderWidth = borderWidth;
-    this.width = width;
-    this.height = height;
+    this.width = dims.width;
+    this.height = dims.height;
     this.durationMs = durationMs;
     this.dotPattern = dotPattern;
+    this.cutSnap = cutSnap;
     this.cooldownMs = cooldownMs;
   }
 }
@@ -58,10 +78,8 @@ const EVENT_CLASSES = {
     borderColor: "#94a3b8",
     accent: "#94a3b8",
     beamHex: 0x94a3b8,
-    borderWidth: 10,
-    width: 3.96,
-    height: 2.98,
-    durationMs: 1850,
+    borderWidth: 9,
+    durationMs: 1750,
     cooldownMs: 120000
   }),
   seguir: new PrinterEventClass({
@@ -71,10 +89,8 @@ const EVENT_CLASSES = {
     borderColor: "#38bdf8",
     accent: "#38bdf8",
     beamHex: 0x38bdf8,
-    borderWidth: 12,
-    width: 4.04,
-    height: 3.06,
-    durationMs: 2050
+    borderWidth: 11,
+    durationMs: 1950
   }),
   vip: new PrinterEventClass({
     id: "vip",
@@ -83,10 +99,9 @@ const EVENT_CLASSES = {
     borderColor: "#f59e0b",
     accent: "#f59e0b",
     beamHex: 0xf59e0b,
-    borderWidth: 15,
-    width: 4.14,
-    height: 3.18,
-    durationMs: 2500
+    borderWidth: 14,
+    durationMs: 2350,
+    cutSnap: true
   }),
   lendario: new PrinterEventClass({
     id: "lendario",
@@ -95,11 +110,10 @@ const EVENT_CLASSES = {
     borderColor: "#facc15",
     accent: "#fde047",
     beamHex: 0xfacc15,
-    borderWidth: 18,
-    width: 4.24,
-    height: 3.36,
-    durationMs: 3150,
-    dotPattern: true
+    borderWidth: 16,
+    durationMs: 2950,
+    dotPattern: true,
+    cutSnap: true
   })
 };
 
@@ -131,7 +145,10 @@ if (container) {
 }
 
 if (counterEl) {
-  counterEl.style.marginRight = "46px";
+  counterEl.style.marginRight = "96px";
+  counterEl.style.maxWidth = "calc(100vw - 180px)";
+  counterEl.style.overflow = "hidden";
+  counterEl.style.textOverflow = "ellipsis";
   counterEl.style.whiteSpace = "nowrap";
 }
 
@@ -147,6 +164,23 @@ Object.assign(topControlsBar.style, {
   gap: "8px"
 });
 document.body.appendChild(topControlsBar);
+
+const overlayModeBtn = document.createElement("button");
+overlayModeBtn.type = "button";
+overlayModeBtn.textContent = "REC";
+overlayModeBtn.title = "Modo overlay para gravação";
+Object.assign(overlayModeBtn.style, {
+  height: "36px",
+  padding: "0 10px",
+  borderRadius: "999px",
+  border: "1px solid rgba(255,255,255,0.22)",
+  background: "rgba(22,16,12,0.92)",
+  color: "#fef08a",
+  fontSize: "11px",
+  fontWeight: "800",
+  cursor: "pointer"
+});
+topControlsBar.appendChild(overlayModeBtn);
 
 const hudToggleBtn = document.createElement("button");
 hudToggleBtn.type = "button";
@@ -180,6 +214,9 @@ Object.assign(printingPill.style, {
   fontWeight: "800",
   display: "none",
   whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  maxWidth: "86vw",
   pointerEvents: "none"
 });
 document.body.appendChild(printingPill);
@@ -232,6 +269,23 @@ const printerAudio = (() => {
     src.stop(now + totalSec + 0.02);
   }
 
+  function playCutSnap() {
+    ensureCtx();
+    if (!ctx || !sfxGain || isMuted) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(920, now);
+    osc.frequency.exponentialRampToValueAtTime(180, now + 0.07);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.08, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+    osc.connect(g);
+    g.connect(sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
+
   const btn = document.createElement("button");
   btn.type = "button";
   btn.textContent = "♪";
@@ -253,10 +307,10 @@ const printerAudio = (() => {
   });
   topControlsBar.appendChild(btn);
 
-  return { playPass };
+  return { playPass, playCutSnap };
 })();
 
-// --- CENA 3D (MADEIRA QUENTE + FOLHA ESTENDIDA) ---
+// --- CENA 3D ---
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b120c);
 
@@ -314,8 +368,7 @@ scene.add(feedGroup);
 const railMat = new THREE.MeshStandardMaterial({ color: 0x16171d, metalness: 0.55, roughness: 0.35 });
 const trimMat = new THREE.MeshStandardMaterial({ color: 0x525d6d, metalness: 0.65, roughness: 0.3 });
 
-const RAIL_X = 2.54;
-[-RAIL_X, RAIL_X].forEach((x) => {
+[-SIZE_LOCK.railX, SIZE_LOCK.railX].forEach((x) => {
   const rail = new THREE.Mesh(new THREE.BoxGeometry(0.38, 14.5, 0.44), railMat);
   rail.position.set(x, -1.8, -0.12);
   feedGroup.add(rail);
@@ -325,20 +378,35 @@ const RAIL_X = 2.54;
   feedGroup.add(trim);
 });
 
-const SLOT_TOP_Y = 2.62;
-
 const gantryGroup = new THREE.Group();
 gantryGroup.position.set(0, 2.95, 0.38);
 feedGroup.add(gantryGroup);
 
 const gantryBody = new THREE.Mesh(
-  new THREE.BoxGeometry(5.68, 0.68, 0.82),
+  new THREE.BoxGeometry(SIZE_LOCK.gantryWidth, 0.68, 0.82),
   new THREE.MeshStandardMaterial({ color: 0x14161c, metalness: 0.35, roughness: 0.45 })
 );
 gantryGroup.add(gantryBody);
 
+// Rolo superior creme semi-escondido atrás da barra
+const supplyRoll = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.55, 0.55, SIZE_LOCK.paperWidth, 16),
+  new THREE.MeshStandardMaterial({ color: 0xeae4d7, roughness: 0.85 })
+);
+supplyRoll.rotation.z = Math.PI / 2;
+supplyRoll.position.set(0, 0.45, -0.32);
+gantryGroup.add(supplyRoll);
+
+// Sombra de contacto logo abaixo da fenda
+const slotShadow = new THREE.Mesh(
+  new THREE.PlaneGeometry(SIZE_LOCK.paperWidth, 0.36),
+  new THREE.MeshBasicMaterial({ color: 0x090604, transparent: true, opacity: 0.42 })
+);
+slotShadow.position.set(0, -0.46, -0.24);
+gantryGroup.add(slotShadow);
+
 const rod = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.06, 0.06, 5.08, 12),
+  new THREE.CylinderGeometry(0.06, 0.06, SIZE_LOCK.gantryWidth - 0.6, 12),
   new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.22 })
 );
 rod.rotation.z = Math.PI / 2;
@@ -394,15 +462,13 @@ function createRealPaperTexture() {
 }
 
 const feedPaperTex = createRealPaperTexture();
-const PAPER_WIDTH = 4.72;
-const PAPER_HEIGHT = 16.5;
-const feedPaperGeo = new THREE.PlaneGeometry(PAPER_WIDTH, PAPER_HEIGHT, 1, 32);
+const feedPaperGeo = new THREE.PlaneGeometry(SIZE_LOCK.paperWidth, SIZE_LOCK.paperHeight, 1, 32);
 const feedPaperBase = feedPaperGeo.attributes.position.array.slice();
 const feedPaper = new THREE.Mesh(
   feedPaperGeo,
   new THREE.MeshBasicMaterial({ map: feedPaperTex })
 );
-feedPaper.position.set(0, -2.5, -0.04);
+feedPaper.position.set(0, SIZE_LOCK.paperY, -0.04);
 feedGroup.add(feedPaper);
 
 const topCover = new THREE.Mesh(
@@ -419,6 +485,17 @@ const bottomMask = new THREE.Mesh(
 bottomMask.position.set(0, -6.1, 0.16);
 feedGroup.add(bottomMask);
 
+// Geometrias reutilizadas por classe para aliviar o Galaxy A07
+const sharedClassGeos = {};
+const sharedClassBasePos = {};
+for (const key of Object.keys(EVENT_CLASSES)) {
+  const cls = EVENT_CLASSES[key];
+  const geo = new THREE.PlaneGeometry(cls.width, cls.height, 1, 18);
+  geo.translate(0, -cls.height * 0.5, 0);
+  sharedClassGeos[key] = geo;
+  sharedClassBasePos[key] = geo.attributes.position.array.slice();
+}
+
 const feedCardsGroup = new THREE.Group();
 feedGroup.add(feedCardsGroup);
 const feedEntries = [];
@@ -427,16 +504,24 @@ const avatarCache = new Map();
 function loadAvatarImage(url) {
   if (!url) return Promise.resolve(null);
   if (avatarCache.has(url)) return Promise.resolve(avatarCache.get(url));
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      avatarCache.set(url, img);
-      resolve(img);
-    };
-    img.onerror = () => resolve(null);
-    img.src = url;
-  });
+  const p = (async () => {
+    try {
+      if (typeof createImageBitmap === "function" && url.startsWith("data:")) {
+        const resp = await fetch(url);
+        const blob = await resp.blob();
+        return await createImageBitmap(blob);
+      }
+    } catch {}
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+  })();
+  avatarCache.set(url, p);
+  return p;
 }
 
 function drawAvatarFallback(ctx, x, y, size, handle, accent) {
@@ -447,7 +532,7 @@ function drawAvatarFallback(ctx, x, y, size, handle, accent) {
   ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
   const letra = String(handle || "V").replace(/^@/, "").charAt(0).toUpperCase() || "V";
   ctx.fillStyle = "#f8fafc";
-  ctx.font = "900 96px sans-serif";
+  ctx.font = "900 92px sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(letra, x + size / 2, y + size / 2 + 4);
@@ -470,36 +555,35 @@ function renderCardTexture(entry) {
   ctx.fillStyle = cls.frameColor;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Marca de classe discreta na borda (sem escrever ação)
   ctx.strokeStyle = cls.borderColor;
   ctx.lineWidth = cls.borderWidth;
   ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
 
   if (cls.dotPattern) {
     ctx.fillStyle = "rgba(250, 204, 21, 0.16)";
-    for (let y = 28; y < canvas.height - 20; y += 22) {
-      for (let x = 28; x < canvas.width - 20; x += 22) {
+    for (let y = 26; y < canvas.height - 18; y += 22) {
+      for (let x = 26; x < canvas.width - 18; x += 22) {
         ctx.fillRect(x, y, 4, 4);
       }
     }
   } else if (cls.id === "vip") {
     ctx.fillStyle = "rgba(245, 158, 11, 0.08)";
-    ctx.fillRect(16, 16, canvas.width - 32, canvas.height - 32);
+    ctx.fillRect(14, 14, canvas.width - 28, canvas.height - 28);
   } else if (cls.id === "seguir") {
-    ctx.fillStyle = "rgba(56, 189, 248, 0.08)";
-    ctx.fillRect(16, 16, canvas.width - 32, 16);
+    ctx.fillStyle = "rgba(56, 189, 248, 0.09)";
+    ctx.fillRect(14, 14, canvas.width - 28, 14);
   }
 
-  // Foto de perfil em cima + @usuario embaixo
-  const pad = 28;
-  const textAreaH = 74;
-  const avSize = Math.min(canvas.width - pad * 2, canvas.height - pad * 2 - textAreaH - 12);
+  // Foto em cima + @usuario embaixo (proporção compacta)
+  const pad = 18;
+  const labelH = 44;
+  const avSize = Math.max(76, Math.min(canvas.width * 0.34, canvas.height - pad * 2 - labelH - 8));
   const avX = Math.round((canvas.width - avSize) / 2);
   const avY = pad;
 
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(avX, avY, avSize, avSize, 32);
+  ctx.roundRect(avX, avY, avSize, avSize, 22);
   ctx.clip();
   if (item.avatarImg) {
     ctx.drawImage(item.avatarImg, avX, avY, avSize, avSize);
@@ -509,10 +593,10 @@ function renderCardTexture(entry) {
   ctx.restore();
 
   ctx.fillStyle = isDark ? "#fef9c3" : "#0f172a";
-  ctx.font = "900 44px sans-serif";
+  ctx.font = "900 36px sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(item.handle, canvas.width / 2, canvas.height - pad - textAreaH * 0.45);
+  ctx.fillText(item.handle, canvas.width / 2, canvas.height - pad - labelH * 0.45);
   ctx.textBaseline = "alphabetic";
 
   ctx.restore();
@@ -525,25 +609,20 @@ function renderCardTexture(entry) {
   tex.needsUpdate = true;
 }
 
-function createUnfoldingPlane(w, h) {
-  const geo = new THREE.PlaneGeometry(w, h, 1, 18);
-  geo.translate(0, -h * 0.5, 0);
-  return geo;
-}
-
 function applyUnfoldWave(entry, timeSec) {
   const pos = entry.mesh.geometry.attributes.position;
   const base = entry.basePositions;
-  const unfold = Math.min(1, entry.progress * 1.15);
-  const creaseAmp = (1 - unfold) * 0.22;
+  // Concentra a dobra no início e assenta suavemente acima de 0.85
+  const settle = entry.progress > 0.85 ? (1 - entry.progress) / 0.15 : 1;
+  const creaseAmp = (1 - Math.min(1, entry.progress * 1.15)) * 0.2 * Math.max(0, settle);
 
   for (let i = 0; i < pos.count; i++) {
     const x = base[i * 3];
     const y = base[i * 3 + 1];
     const v = Math.min(1, Math.max(0, -y / entry.h));
-    const wave = Math.sin(v * Math.PI * 2.4 - timeSec * 4.5) * creaseAmp * (1 - v * 0.35);
-    const curl = Math.pow(v, 2.2) * (1 - unfold) * 0.12;
-    pos.setXYZ(i, x, y, wave + curl);
+    const headBias = v < 0.35 ? 1 : Math.max(0, 1 - (v - 0.35) * 1.5);
+    const wave = Math.sin(v * Math.PI * 2.2 - timeSec * 4.2) * creaseAmp * headBias;
+    pos.setXYZ(i, x, y, wave);
   }
   pos.needsUpdate = true;
 }
@@ -555,15 +634,15 @@ function createFeedEntry(item) {
 
   const canvas = document.createElement("canvas");
   canvas.width = 512;
-  canvas.height = Math.round(512 * (h / w));
+  canvas.height = Math.max(180, Math.round(512 * (h / w)));
   const ctx = canvas.getContext("2d");
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
 
   const pivot = new THREE.Group();
-  pivot.position.set(0, SLOT_TOP_Y, 0.05);
+  pivot.position.set(0, SIZE_LOCK.slotTopY, 0.05);
 
-  const geo = createUnfoldingPlane(w, h);
+  const geo = sharedClassGeos[cls.id] || sharedClassGeos.comentar;
   const mesh = new THREE.Mesh(
     geo,
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
@@ -575,7 +654,7 @@ function createFeedEntry(item) {
   const entry = {
     pivot,
     mesh,
-    basePositions: geo.attributes.position.array.slice(),
+    basePositions: sharedClassBasePos[cls.id] || sharedClassBasePos.comentar,
     canvas,
     ctx,
     tex,
@@ -587,10 +666,9 @@ function createFeedEntry(item) {
   renderCardTexture(entry);
   feedEntries.unshift(entry);
 
-  while (feedEntries.length > 3) {
+  while (feedEntries.length > SIZE_LOCK.maxVisibleCards) {
     const old = feedEntries.pop();
     feedCardsGroup.remove(old.pivot);
-    old.mesh.geometry.dispose();
     old.tex.dispose();
     old.mesh.material.dispose();
   }
@@ -603,10 +681,13 @@ const commentCooldownByUser = new Map();
 let isPaused = false;
 let isPrinting = false;
 let totalPrinted = 0;
+let batchDone = 0;
+let batchTotal = 0;
 let activeEntry = null;
 let printElapsedMs = 0;
-let printDurationMs = 2200;
+let printDurationMs = 2000;
 let lastProgress = 0;
+let snapTimer = 0;
 
 function enqueueEvent(rawEvent) {
   const rawUser = String(rawEvent.username || rawEvent.handle || "viewer").trim();
@@ -628,10 +709,11 @@ function enqueueEvent(rawEvent) {
 
   if (eventClass.priority >= 4) queue.push(item);
   else {
-    let idx = queue.findIndex((q) => q.item ? q.item.eventClass.priority > eventClass.priority : q.eventClass.priority > eventClass.priority);
+    let idx = queue.findIndex((q) => q.eventClass.priority > eventClass.priority);
     if (idx === -1) idx = queue.length;
     queue.splice(idx, 0, item);
   }
+  batchTotal = Math.max(batchTotal, batchDone + queue.length + (isPrinting ? 1 : 0));
   return true;
 }
 
@@ -643,6 +725,10 @@ function updateHud() {
 function startNextPrint() {
   if (isPaused || isPrinting || queue.length === 0) {
     printingPill.style.display = "none";
+    if (queue.length === 0 && !isPrinting) {
+      batchDone = 0;
+      batchTotal = 0;
+    }
     updateHud();
     return;
   }
@@ -654,7 +740,9 @@ function startNextPrint() {
 
   activeEntry = createFeedEntry(item);
   headBeamMat.color.setHex(item.eventClass.beamHex);
-  printingPill.textContent = `Printing ${item.handle} • 1/12`;
+  const totalLabel = Math.max(1, batchTotal);
+  const currentLabel = Math.min(totalLabel, batchDone + 1);
+  printingPill.textContent = `Printing ${item.handle} • ${currentLabel}/${totalLabel}`;
   printingPill.style.display = "block";
   printerAudio.playPass(printDurationMs);
   updateHud();
@@ -674,7 +762,12 @@ function fitCameraForViewport() {
   camera.fov = aspect < 0.85 ? 55 : 44;
   camera.updateProjectionMatrix();
 
-  const zDist = aspect < 0.7 ? 13.4 : aspect < 0.95 ? 11.6 : 9.2;
+  const zDist =
+    aspect < 0.7
+      ? SIZE_LOCK.cameraPortraitZ
+      : aspect < 0.95
+      ? SIZE_LOCK.cameraMidZ
+      : SIZE_LOCK.cameraLandscapeZ;
   controls.target.set(0, 1.25, -0.7);
   camera.position.set(0, 1.85, zDist);
   controls.update();
@@ -682,16 +775,23 @@ function fitCameraForViewport() {
 fitCameraForViewport();
 window.addEventListener("resize", fitCameraForViewport);
 
-// --- WEBSOCKET LOCAL ---
+// --- WEBSOCKET COM BACKOFF ---
 const LAB_WS_URL = urlParams.get("ws") || "ws://localhost:3001";
 let labSocket = null;
+let reconnectDelayMs = 1000;
+let reconnectTimer = null;
+
 function connectLabServer() {
+  clearTimeout(reconnectTimer);
   try {
     labSocket = new WebSocket(LAB_WS_URL);
   } catch {
+    reconnectTimer = setTimeout(connectLabServer, reconnectDelayMs);
+    reconnectDelayMs = Math.min(10000, reconnectDelayMs * 2);
     return;
   }
   labSocket.addEventListener("open", () => {
+    reconnectDelayMs = 1000;
     if (statusLineEl) {
       statusLineEl.textContent = `WS conectado (${LAB_WS_URL})`;
       statusLineEl.classList.add("is-ok");
@@ -710,6 +810,8 @@ function connectLabServer() {
       }
       if (msg.type === "CLEAR_QUEUE") {
         queue.length = 0;
+        batchDone = 0;
+        batchTotal = 0;
         updateHud();
       }
       if (msg.type === "LIVE_PRINTER_EVENT") {
@@ -727,20 +829,53 @@ function connectLabServer() {
       }
     } catch {}
   });
-  labSocket.addEventListener("close", () => setTimeout(connectLabServer, 3000));
+  labSocket.addEventListener("close", () => {
+    if (statusLineEl) {
+      statusLineEl.textContent = "WS desconectado — reconectando...";
+      statusLineEl.classList.remove("is-ok");
+    }
+    if (activeEntry && activeEntry.progress < 1) {
+      activeEntry.progress = 1;
+      activeEntry.mesh.scale.y = 1;
+      renderCardTexture(activeEntry);
+      activeEntry = null;
+    }
+    isPrinting = false;
+    printingPill.style.display = "none";
+    reconnectTimer = setTimeout(connectLabServer, reconnectDelayMs);
+    reconnectDelayMs = Math.min(10000, reconnectDelayMs * 2);
+  });
 }
 connectLabServer();
 
 // --- BOTÕES DO HUD ---
 let hudHidden = false;
+let overlayCleanMode = false;
+
+function applyHudVisibility() {
+  const hideAll = hudHidden;
+  [counterEl, queuePillEl, printingPill].forEach((el) => {
+    if (!el) return;
+    el.style.visibility = hideAll ? "hidden" : "";
+  });
+  [drawerEl, drawerToggleBtn, restorePillEl, statusLineEl].forEach((el) => {
+    if (!el) return;
+    el.style.visibility = hideAll || overlayCleanMode ? "hidden" : "";
+  });
+}
+
+overlayModeBtn.addEventListener("click", () => {
+  overlayCleanMode = !overlayCleanMode;
+  overlayModeBtn.style.borderColor = overlayCleanMode ? "#facc15" : "rgba(255,255,255,0.22)";
+  applyHudVisibility();
+});
+
 hudToggleBtn.addEventListener("click", () => {
   hudHidden = !hudHidden;
   hudToggleBtn.textContent = hudHidden ? "🙈" : "👁";
-  [counterEl, queuePillEl, drawerEl, drawerToggleBtn, restorePillEl, printingPill].forEach((el) => {
-    if (!el) return;
-    el.style.visibility = hudHidden ? "hidden" : "";
-  });
+  applyHudVisibility();
 });
+
 drawerToggleBtn?.addEventListener("click", () => drawerEl?.classList.toggle("is-closed"));
 closeDrawerBtn?.addEventListener("click", () => drawerEl?.classList.add("is-closed"));
 hideDrawerBtn?.addEventListener("click", () => {
@@ -788,6 +923,8 @@ testPrintBtn?.addEventListener("click", () => {
 });
 clearQueueBtn?.addEventListener("click", () => {
   queue.length = 0;
+  batchDone = 0;
+  batchTotal = 0;
   if (labSocket?.readyState === WebSocket.OPEN) labSocket.send(JSON.stringify({ type: "CLEAR_QUEUE" }));
   updateHud();
 });
@@ -809,14 +946,15 @@ function animate() {
     applyUnfoldWave(activeEntry, t);
 
     const deltaWorldY = deltaP * activeEntry.h;
-    feedPaperTex.offset.y -= deltaWorldY / PAPER_HEIGHT;
+    feedPaperTex.offset.y -= deltaWorldY / SIZE_LOCK.paperHeight;
 
     if (Math.floor(p * 24) !== Math.floor((p - deltaP) * 24)) {
       renderCardTexture(activeEntry);
     }
 
-    const stepNum = Math.min(12, Math.max(1, Math.ceil(p * 12)));
-    printingPill.textContent = `Printing ${activeEntry.item.handle} • ${stepNum}/12`;
+    const totalLabel = Math.max(1, batchTotal);
+    const currentLabel = Math.min(totalLabel, batchDone + 1);
+    printingPill.textContent = `Printing ${activeEntry.item.handle} • ${currentLabel}/${totalLabel}`;
 
     printHeadGroup.position.x = Math.sin(t * 32) * 2.08;
     headBeam.scale.x = 0.85 + Math.sin(t * 48) * 0.22;
@@ -827,7 +965,14 @@ function animate() {
       activeEntry.progress = 1;
       applyUnfoldWave(activeEntry, t);
       renderCardTexture(activeEntry);
+
+      if (activeEntry.item.eventClass.cutSnap) {
+        snapTimer = 0.14;
+        printerAudio.playCutSnap();
+      }
+
       totalPrinted += 1;
+      batchDone += 1;
       activeEntry = null;
       isPrinting = false;
       printingPill.style.display = "none";
@@ -840,8 +985,19 @@ function animate() {
     headLedMat.color.setHex(isPaused ? 0xef4444 : 0x4ade80);
   }
 
+  // Micro-recuo / pique de corte no fim de VIP ou Lendário
+  if (snapTimer > 0) {
+    snapTimer = Math.max(0, snapTimer - dt);
+    const snapOffset = Math.sin((snapTimer / 0.14) * Math.PI) * 0.08;
+    feedCardsGroup.position.y = snapOffset;
+    gantryGroup.position.y = 2.95 + snapOffset * 0.6;
+  } else {
+    feedCardsGroup.position.y *= 0.7;
+    gantryGroup.position.y += (2.95 - gantryGroup.position.y) * 0.25;
+  }
+
   const pAttr = feedPaperGeo.attributes.position;
-  const waveAmp = isPrinting ? 0.022 : 0.0;
+  const waveAmp = isPrinting ? 0.02 : 0.0;
   for (let i = 0; i < pAttr.count; i++) {
     const x = feedPaperBase[i * 3];
     const y = feedPaperBase[i * 3 + 1];
@@ -850,12 +1006,12 @@ function animate() {
   }
   pAttr.needsUpdate = true;
 
-  let cursorTopY = SLOT_TOP_Y;
+  let cursorTopY = SIZE_LOCK.slotTopY;
   for (let i = 0; i < feedEntries.length; i++) {
     const e = feedEntries[i];
     e.pivot.position.y += (cursorTopY - e.pivot.position.y) * 0.18;
     const visibleH = e.h * (e === activeEntry ? e.progress : 1);
-    cursorTopY -= visibleH + 0.28;
+    cursorTopY -= visibleH + SIZE_LOCK.cardGap;
   }
 
   controls.update();
