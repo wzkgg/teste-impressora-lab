@@ -23,8 +23,8 @@ let viewMode = urlParams.get("view") === "desk" ? "desk" : "feed";
 const CATEGORY_CONFIG = {
   comentario: {
     id: "comentario",
-    label: "Comentário",
-    priority: 1,
+    label: "Chat",
+    priority: 3,
     frameColor: "#f8fafc",
     borderColor: "#94a3b8",
     cooldownMs: 120000,
@@ -32,7 +32,7 @@ const CATEGORY_CONFIG = {
   },
   colorida: {
     id: "colorida",
-    label: "Colorida",
+    label: "Seguidor",
     priority: 2,
     frameColor: "#e0f2fe",
     borderColor: "#38bdf8",
@@ -42,16 +42,16 @@ const CATEGORY_CONFIG = {
   especial: {
     id: "especial",
     label: "Especial",
-    priority: 3,
+    priority: 2,
     frameColor: "#f1f5f9",
-    borderColor: "#e2e8f0",
+    borderColor: "#cbd5e1",
     cooldownMs: 0,
     soundPreset: "special"
   },
   premium: {
     id: "premium",
-    label: "Premium",
-    priority: 4,
+    label: "VIP",
+    priority: 1,
     frameColor: "#fffbeb",
     borderColor: "#f59e0b",
     cooldownMs: 0,
@@ -59,8 +59,8 @@ const CATEGORY_CONFIG = {
   },
   lendaria: {
     id: "lendaria",
-    label: "Lendária",
-    priority: 5,
+    label: "Legendary",
+    priority: 1,
     frameColor: "#181512",
     borderColor: "#facc15",
     cooldownMs: 0,
@@ -68,8 +68,16 @@ const CATEGORY_CONFIG = {
   }
 };
 
-function resolveCategory({ category, coins = 0, isGift = false }) {
+function mapServerTierToCategory(tier, badge = "") {
+  if (badge === "👑" || tier === "legendary" || tier === "lendaria") return "lendaria";
+  if (tier === "vip" || tier === "premium") return "premium";
+  if (tier === "rose" || badge === "➕") return "colorida";
+  return "comentario";
+}
+
+function resolveCategory({ category, tier, badge, coins = 0, isGift = false }) {
   if (category && CATEGORY_CONFIG[category]) return category;
+  if (tier || badge) return mapServerTierToCategory(tier, badge);
   if (!isGift && coins <= 0) return "comentario";
   if (coins >= 1000) return "lendaria";
   if (coins >= 100) return "premium";
@@ -180,7 +188,7 @@ const ambientAudio = (() => {
     sfxGain.connect(ctx.destination);
   }
 
-  function playPrintPass(preset = "comment", durationMs = 1350) {
+  function playPrintPass(durationMs = 1350) {
     ensureCtx();
     if (!ctx || !sfxGain || isMuted) return;
     const now = ctx.currentTime;
@@ -254,7 +262,6 @@ const keyLight = new THREE.DirectionalLight(0xfffbeb, 2.0);
 keyLight.position.set(2, 7, 8);
 scene.add(keyLight);
 
-// Base mínima da mesa (para alternar)
 const deskSceneGroup = new THREE.Group();
 scene.add(deskSceneGroup);
 const deskTop = new THREE.Mesh(
@@ -264,7 +271,6 @@ const deskTop = new THREE.Mesh(
 deskTop.position.set(0, 1.62, -0.85);
 deskSceneGroup.add(deskTop);
 
-// Feed 3D com maior visibilidade
 const feedSceneGroup = new THREE.Group();
 feedSceneGroup.position.set(0, 2.1, -1.0);
 scene.add(feedSceneGroup);
@@ -336,13 +342,27 @@ feedSceneGroup.add(bottomMask);
 const feedCardsGroup = new THREE.Group();
 feedSceneGroup.add(feedCardsGroup);
 const feedEntries = [];
+const avatarCache = new Map();
+
+function loadAvatarImage(url) {
+  if (!url) return Promise.resolve(null);
+  if (avatarCache.has(url)) return Promise.resolve(avatarCache.get(url));
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      avatarCache.set(url, img);
+      resolve(img);
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
 
 function drawCardProgress(entry) {
-  const { canvas, ctx, tex, items, progress } = entry;
-  const lead = items[0];
-  const cfg = CATEGORY_CONFIG[lead.category] || CATEGORY_CONFIG.comentario;
-  const isLegend = lead.category === "lendaria";
-  const isStrip = items.length > 1;
+  const { canvas, ctx, tex, item, progress } = entry;
+  const cfg = CATEGORY_CONFIG[item.category] || CATEGORY_CONFIG.comentario;
+  const isLegend = item.category === "lendaria";
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = cfg.frameColor;
@@ -358,15 +378,38 @@ function drawCardProgress(entry) {
   ctx.rect(0, 0, canvas.width, revealH);
   ctx.clip();
 
+  // Badge + categoria
   ctx.fillStyle = isLegend ? "#facc15" : "#0f172a";
-  ctx.font = "900 44px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(isLegend ? "★ LEGENDARY" : cfg.label.toUpperCase(), canvas.width / 2, 74);
+  ctx.font = "900 34px sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText(`${item.badge || "•"} ${cfg.label.toUpperCase()}`, 34, 66);
 
-  ctx.fillStyle = isLegend ? "#fef9c3" : "#1e293b";
+  // Avatar real vindo do server.js
+  const avSize = 148;
+  const avX = 36;
+  const avY = 98;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(avX, avY, avSize, avSize, 26);
+  ctx.clip();
+  if (item.avatarImg) {
+    ctx.drawImage(item.avatarImg, avX, avY, avSize, avSize);
+  } else {
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(avX, avY, avSize, avSize);
+  }
+  ctx.restore();
+
+  // @username
+  ctx.fillStyle = isLegend ? "#fef9c3" : "#0f172a";
   ctx.font = "800 42px sans-serif";
-  const txt = isStrip ? `TIRA (${items.length})` : lead.handle;
-  ctx.fillText(txt, canvas.width / 2, canvas.height * 0.64);
+  ctx.textAlign = "left";
+  ctx.fillText(item.handle, avX + avSize + 28, avY + 66);
+
+  ctx.fillStyle = isLegend ? "#fde047" : "#475569";
+  ctx.font = "700 28px sans-serif";
+  ctx.fillText(`TIER: ${(item.tier || "standard").toUpperCase()}`, avX + avSize + 28, avY + 118);
+
   ctx.restore();
 
   if (progress < 1) {
@@ -377,14 +420,10 @@ function drawCardProgress(entry) {
   tex.needsUpdate = true;
 }
 
-function createFeedEntry(items) {
-  const lead = items[0];
-  const cfg = CATEGORY_CONFIG[lead.category] || CATEGORY_CONFIG.comentario;
-  const isLegend = lead.category === "lendaria";
-  const isStrip = items.length > 1;
-
-  const w = isLegend ? 3.65 : isStrip ? 3.55 : 3.2;
-  const h = isLegend ? 2.15 : 1.58;
+function createFeedEntry(item) {
+  const isLegend = item.category === "lendaria";
+  const w = isLegend ? 3.65 : 3.45;
+  const h = isLegend ? 2.15 : 1.62;
 
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(w * 200);
@@ -400,7 +439,7 @@ function createFeedEntry(items) {
   mesh.position.set(0, 2.58 - h * 0.5, 0.05);
   feedCardsGroup.add(mesh);
 
-  const entry = { mesh, canvas, ctx, tex, w, h, items, progress: 0.08 };
+  const entry = { mesh, canvas, ctx, tex, w, h, item, progress: 0.08 };
   drawCardProgress(entry);
   feedEntries.unshift(entry);
 
@@ -423,26 +462,34 @@ let printElapsedMs = 0;
 let printDurationMs = 1350;
 
 function enqueueEvent(rawEvent) {
-  const handle = (rawEvent.handle || "@viewer").trim();
-  const normHandle = (handle.startsWith("@") ? handle : `@${handle}`).toLowerCase();
+  const rawUser = String(rawEvent.username || rawEvent.handle || "viewer").trim();
+  const normHandle = rawUser.startsWith("@") ? rawUser : `@${rawUser}`;
   const category = resolveCategory(rawEvent);
   const cfg = CATEGORY_CONFIG[category];
   const now = Date.now();
 
   if (category === "comentario") {
-    const prev = commentCooldownByUser.get(normHandle) || 0;
+    const prev = commentCooldownByUser.get(normHandle.toLowerCase()) || 0;
     if (now - prev < cfg.cooldownMs) return false;
-    commentCooldownByUser.set(normHandle, now);
+    commentCooldownByUser.set(normHandle.toLowerCase(), now);
   }
 
-  const item = { handle: normHandle, category, coins: Number(rawEvent.coins || 0) };
-  if (cfg.priority === 1) queue.push(item);
-  else {
-    let idx = queue.findIndex((q) => CATEGORY_CONFIG[q.category].priority < cfg.priority);
+  const item = {
+    handle: normHandle,
+    category,
+    tier: rawEvent.tier || "standard",
+    badge: rawEvent.badge || "💬",
+    avatarImg: rawEvent.avatarImg || null
+  };
+
+  if (cfg.priority === 3) {
+    queue.push(item);
+  } else {
+    let idx = queue.findIndex((q) => CATEGORY_CONFIG[q.category].priority > cfg.priority);
     if (idx === -1) idx = queue.length;
     queue.splice(idx, 0, item);
   }
-  showTicker(`${normHandle} entrou na fila (${cfg.label})`);
+  showTicker(`${item.badge} ${normHandle} entrou na fila`);
   return true;
 }
 
@@ -457,22 +504,12 @@ function startNextPrint() {
     return;
   }
   isPrinting = true;
-  const batch = [];
-  if (queue[0].category === "comentario" && queue.length >= 8) {
-    while (batch.length < 4 && queue.length && queue[0].category === "comentario") {
-      batch.push(queue.shift());
-    }
-  } else {
-    batch.push(queue.shift());
-  }
-
-  const lead = batch[0];
-  const cfg = CATEGORY_CONFIG[lead.category] || CATEGORY_CONFIG.comentario;
-  printDurationMs = lead.category === "lendaria" ? 2100 : 1350;
+  const item = queue.shift();
+  printDurationMs = item.category === "lendaria" ? 2100 : 1350;
   printElapsedMs = 0;
 
-  activeEntry = createFeedEntry(batch);
-  ambientAudio.playPrintPass(cfg.soundPreset, printDurationMs);
+  activeEntry = createFeedEntry(item);
+  ambientAudio.playPrintPass(printDurationMs);
   updateHud();
 }
 
@@ -506,9 +543,12 @@ function connectLabServer() {
       statusLineEl.classList.add("is-ok");
     }
   });
-  labSocket.addEventListener("message", (ev) => {
+  labSocket.addEventListener("message", async (ev) => {
     try {
       const msg = JSON.parse(ev.data);
+      if (msg.type === "TARGET_USER_STATUS" && msg.username && handleInputEl) {
+        handleInputEl.value = msg.username.startsWith("@") ? msg.username : `@${msg.username}`;
+      }
       if (msg.type === "SET_PAUSED") {
         isPaused = Boolean(msg.paused);
         updateHud();
@@ -519,11 +559,12 @@ function connectLabServer() {
         updateHud();
       }
       if (msg.type === "LIVE_PRINTER_EVENT") {
+        const avatarImg = await loadAvatarImage(msg.avatarUrl);
         enqueueEvent({
-          handle: msg.username || "@viewer",
-          category: msg.category,
-          coins: Number(msg.coins || 0),
-          isGift: Boolean(msg.isGift || Number(msg.coins || 0) > 0)
+          username: msg.username || "viewer",
+          tier: msg.tier || "standard",
+          badge: msg.badge || "💬",
+          avatarImg
         });
         updateHud();
         startNextPrint();
@@ -569,19 +610,26 @@ applyHandleBtn?.addEventListener("click", () => {
 });
 
 let testIdx = 0;
-const testSamples = [
-  { handle: "bia_live", coins: 0, isGift: false },
-  { handle: "dex_vip", coins: 25, isGift: true },
-  { handle: "rei_gold", coins: 250, isGift: true },
-  { handle: "mito_1k", coins: 1500, isGift: true }
+const testKinds = [
+  { kind: "chat", username: "bia_live", tier: "standard", badge: "💬" },
+  { kind: "follow", username: "dex_follow", tier: "rose", badge: "➕" },
+  { kind: "gift", username: "rei_vip", tier: "vip", badge: "👑" },
+  { kind: "gift", username: "mito_legend", tier: "legendary", badge: "👑" }
 ];
 testPrintBtn?.addEventListener("click", () => {
   const raw = (handleInputEl?.value || "").trim().replace(/^@+/, "");
-  const s = testSamples[testIdx++ % testSamples.length];
-  enqueueEvent({ handle: raw || s.handle, coins: s.coins, isGift: s.isGift });
+  const sample = testKinds[testIdx++ % testKinds.length];
+  const username = raw || sample.username;
+
+  if (labSocket?.readyState === WebSocket.OPEN) {
+    labSocket.send(JSON.stringify({ type: "LAB_SIMULATE", kind: sample.kind, username }));
+    return;
+  }
+  enqueueEvent({ username, tier: sample.tier, badge: sample.badge });
   updateHud();
   startNextPrint();
 });
+
 clearQueueBtn?.addEventListener("click", () => {
   queue.length = 0;
   if (labSocket?.readyState === WebSocket.OPEN) labSocket.send(JSON.stringify({ type: "CLEAR_QUEUE" }));
@@ -611,7 +659,7 @@ function animate() {
     feedLedMat.color.setHex(Math.floor(t * 10) % 2 === 0 ? 0xf59e0b : 0x78350f);
 
     if (p >= 1) {
-      totalPrinted += activeEntry.items.length;
+      totalPrinted += 1;
       activeEntry = null;
       isPrinting = false;
       updateHud();
@@ -637,12 +685,6 @@ function animate() {
   controls.update();
   renderer.render(scene, camera);
 }
-
-// Se quiser testar a tira já populada no load, descomenta as 4 linhas abaixo:
-// enqueueEvent({ handle: "bia_live", coins: 0, isGift: false });
-// enqueueEvent({ handle: "dex_vip", coins: 25, isGift: true });
-// enqueueEvent({ handle: "mito_1k", coins: 1500, isGift: true });
-// startNextPrint();
 
 updateHud();
 animate();
