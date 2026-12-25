@@ -19,6 +19,21 @@ const clearQueueBtn = document.getElementById("clear-queue-btn");
 
 const urlParams = new URLSearchParams(window.location.search);
 
+const MECHANICS_CONFIG = {
+  commentCooldownMs: 120000,
+  commentTtlMs: 600000,
+  maxQueueSize: 40,
+  burstThreshold: 6,
+  maxBurstMultiplier: 1.65,
+  cardSizes: {
+    comentar: { width: 4.22, height: 2.18 },
+    colorida: { width: 4.26, height: 2.32 },
+    especial: { width: 4.30, height: 2.48 },
+    premium: { width: 4.36, height: 2.75 },
+    lendaria: { width: 4.42, height: 3.35 }
+  }
+};
+
 const SIZE_LOCK = {
   railX: 2.54,
   gantryWidth: 5.68,
@@ -27,14 +42,8 @@ const SIZE_LOCK = {
   paperHeight: 13.6,
   paperY: -2.15,
   slotTopY: 2.62,
-  maxVisibleCards: 3,
+  maxVisibleCards: 4,
   cardGap: 0.22,
-  cardSizes: {
-    comentar: { width: 4.24, height: 2.25 },
-    seguir: { width: 4.28, height: 2.35 },
-    vip: { width: 4.34, height: 2.55 },
-    lendario: { width: 4.42, height: 3.35 }
-  },
   cameraPortraitZ: 13.4,
   cameraMidZ: 11.6,
   cameraLandscapeZ: 9.2
@@ -44,19 +53,21 @@ class PrinterEventClass {
   constructor({
     id,
     priority,
+    grayscale = false,
     frameColor,
     borderColor,
     accent,
     beamHex,
     borderWidth,
     durationMs,
-    dotPattern = false,
     cutSnap = false,
-    cooldownMs = 0
+    dotPattern = false,
+    glow = false
   }) {
-    const dims = SIZE_LOCK.cardSizes[id] || SIZE_LOCK.cardSizes.comentar;
+    const dims = MECHANICS_CONFIG.cardSizes[id] || MECHANICS_CONFIG.cardSizes.comentar;
     this.id = id;
     this.priority = priority;
+    this.grayscale = grayscale;
     this.frameColor = frameColor;
     this.borderColor = borderColor;
     this.accent = accent;
@@ -65,71 +76,100 @@ class PrinterEventClass {
     this.width = dims.width;
     this.height = dims.height;
     this.durationMs = durationMs;
-    this.dotPattern = dotPattern;
     this.cutSnap = cutSnap;
-    this.cooldownMs = cooldownMs;
+    this.dotPattern = dotPattern;
+    this.glow = glow;
   }
 }
 
 const EVENT_CLASSES = {
   comentar: new PrinterEventClass({
     id: "comentar",
-    priority: 4,
-    frameColor: "#f7f4ec",
+    priority: 5,
+    grayscale: true,
+    frameColor: "#f3f1ec",
     borderColor: "#94a3b8",
     accent: "#94a3b8",
     beamHex: 0x94a3b8,
-    borderWidth: 5,
-    durationMs: 1650,
-    cooldownMs: 120000
+    borderWidth: 4,
+    durationMs: 1650
   }),
-  seguir: new PrinterEventClass({
-    id: "seguir",
-    priority: 3,
-    frameColor: "#eaf6ff",
+  colorida: new PrinterEventClass({
+    id: "colorida",
+    priority: 4,
+    grayscale: false,
+    frameColor: "#fffaf0",
     borderColor: "#38bdf8",
     accent: "#38bdf8",
     beamHex: 0x38bdf8,
     borderWidth: 6,
-    durationMs: 1850
+    durationMs: 1950
   }),
-  vip: new PrinterEventClass({
-    id: "vip",
+  especial: new PrinterEventClass({
+    id: "especial",
+    priority: 3,
+    grayscale: false,
+    frameColor: "#f1f5f9",
+    borderColor: "#cbd5e1",
+    accent: "#e2e8f0",
+    beamHex: 0xe2e8f0,
+    borderWidth: 7,
+    durationMs: 2250,
+    glow: true
+  }),
+  premium: new PrinterEventClass({
+    id: "premium",
     priority: 2,
+    grayscale: false,
     frameColor: "#fff7dc",
     borderColor: "#f59e0b",
-    accent: "#f59e0b",
+    accent: "#fbbf24",
     beamHex: 0xf59e0b,
-    borderWidth: 7,
-    durationMs: 2200,
-    cutSnap: true
+    borderWidth: 8,
+    durationMs: 2600,
+    cutSnap: true,
+    glow: true
   }),
-  lendario: new PrinterEventClass({
-    id: "lendario",
+  lendaria: new PrinterEventClass({
+    id: "lendaria",
     priority: 1,
+    grayscale: false,
     frameColor: "#14110b",
     borderColor: "#facc15",
     accent: "#fde047",
     beamHex: 0xfacc15,
-    borderWidth: 8,
-    durationMs: 2750,
+    borderWidth: 9,
+    durationMs: 3100,
+    cutSnap: true,
     dotPattern: true,
-    cutSnap: true
+    glow: true
   })
 };
 
-function resolveEventClass({ eventClass, kind, tier, badge }) {
-  const raw = String(eventClass || kind || tier || "").toLowerCase();
+function resolveEventClassFromCoins(coins = 0, explicitClass = "", tier = "", badge = "") {
+  const raw = String(explicitClass || tier || "").toLowerCase();
   if (EVENT_CLASSES[raw]) return EVENT_CLASSES[raw];
-  if (raw === "legendary" || raw === "lendaria" || raw === "galaxy" || badge === "👑") {
-    return raw === "vip" || raw === "premium" ? EVENT_CLASSES.vip : EVENT_CLASSES.lendario;
+  if (raw === "standard" || raw === "chat" || raw === "comment" || raw === "comentar") {
+    return EVENT_CLASSES.comentar;
   }
-  if (raw === "vip" || raw === "premium" || raw === "gift" || raw === "presente") {
-    return EVENT_CLASSES.vip;
+  if (raw === "rose" || raw === "follow" || raw === "seguir" || badge === "➕") {
+    return EVENT_CLASSES.colorida;
   }
-  if (raw === "follow" || raw === "seguir" || raw === "rose" || badge === "➕") {
-    return EVENT_CLASSES.seguir;
+  if (raw === "especial" || raw === "silver" || raw === "prata") {
+    return EVENT_CLASSES.especial;
   }
+  if (raw === "vip" || raw === "premium" || raw === "gold" || raw === "ouro") {
+    return EVENT_CLASSES.premium;
+  }
+  if (raw === "lendario" || raw === "lendaria" || raw === "legendary" || raw === "galaxy" || badge === "👑") {
+    return EVENT_CLASSES.lendaria;
+  }
+
+  const n = Number(coins) || 0;
+  if (n >= 1000) return EVENT_CLASSES.lendaria;
+  if (n >= 100) return EVENT_CLASSES.premium;
+  if (n >= 10) return EVENT_CLASSES.especial;
+  if (n >= 1) return EVENT_CLASSES.colorida;
   return EVENT_CLASSES.comentar;
 }
 
@@ -540,7 +580,7 @@ function drawAvatarFallback(ctx, x, y, w, h, handle, accent) {
 function renderCardTexture(entry) {
   const { canvas, ctx, tex, item, progress } = entry;
   const cls = item.eventClass;
-  const isDark = cls.id === "lendario";
+  const isDark = cls.id === "lendaria";
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -567,7 +607,6 @@ function renderCardTexture(entry) {
     }
   }
 
-  // Foto ocupando quase toda a largura e altura útil; @usuario embaixo
   const padX = 14;
   const padTop = 14;
   const footerH = 52;
@@ -578,11 +617,13 @@ function renderCardTexture(entry) {
   ctx.beginPath();
   ctx.roundRect(padX, padTop, photoW, photoH, 18);
   ctx.clip();
+  ctx.filter = cls.grayscale ? "grayscale(100%)" : "none";
   if (item.avatarImg) {
     ctx.drawImage(item.avatarImg, padX, padTop, photoW, photoH);
   } else {
     drawAvatarFallback(ctx, padX, padTop, photoW, photoH, item.handle, cls.accent);
   }
+  ctx.filter = "none";
   ctx.restore();
 
   ctx.fillStyle = isDark ? "#fef9c3" : "#0f172a";
@@ -667,7 +708,7 @@ function createFeedEntry(item) {
   return entry;
 }
 
-// --- FILA E EVENTOS ---
+// --- FILA INTELIGENTE E EVENTOS ---
 const queue = [];
 const commentCooldownByUser = new Map();
 let isPaused = false;
@@ -681,32 +722,69 @@ let printDurationMs = 2000;
 let lastProgress = 0;
 let snapTimer = 0;
 
+function pruneExpiredComments(now = Date.now()) {
+  for (let i = queue.length - 1; i >= 0; i--) {
+    const item = queue[i];
+    if (item.eventClass.id === "comentar" && now - item.createdAt > MECHANICS_CONFIG.commentTtlMs) {
+      queue.splice(i, 1);
+    }
+  }
+}
+
 function enqueueEvent(rawEvent) {
+  const now = Date.now();
+  pruneExpiredComments(now);
+
   const rawUser = String(rawEvent.username || rawEvent.handle || "viewer").trim();
   const normHandle = rawUser.startsWith("@") ? rawUser : `@${rawUser}`;
-  const eventClass = resolveEventClass(rawEvent);
-  const now = Date.now();
+  const key = normHandle.toLowerCase();
+
+  const eventClass = resolveEventClassFromCoins(
+    rawEvent.coins ?? rawEvent.diamondCount ?? 0,
+    rawEvent.eventClass,
+    rawEvent.tier,
+    rawEvent.badge
+  );
+
+  // Promoção na fila: se já estava como comentário e mandou presente, sobe para a nova classe
+  const existingIdx = queue.findIndex((q) => q.handle.toLowerCase() === key);
+  if (existingIdx !== -1) {
+    const existing = queue[existingIdx];
+    if (existing.eventClass.id === "comentar" && eventClass.priority < existing.eventClass.priority) {
+      queue.splice(existingIdx, 1);
+    } else if (eventClass.id === "comentar") {
+      return false;
+    }
+  }
 
   if (eventClass.id === "comentar") {
-    const prev = commentCooldownByUser.get(normHandle.toLowerCase()) || 0;
-    if (now - prev < eventClass.cooldownMs) return false;
-    commentCooldownByUser.set(normHandle.toLowerCase(), now);
+    const last = commentCooldownByUser.get(key) || 0;
+    if (now - last < MECHANICS_CONFIG.commentCooldownMs) return false;
+    commentCooldownByUser.set(key, now);
   }
 
   const item = {
     handle: normHandle,
     eventClass,
-    avatarImg: rawEvent.avatarImg || null
+    avatarImg: rawEvent.avatarImg || null,
+    createdAt: now
   };
 
-  if (eventClass.priority >= 4) queue.push(item);
-  else {
-    let idx = queue.findIndex((q) => q.eventClass.priority > eventClass.priority);
-    if (idx === -1) idx = queue.length;
-    queue.splice(idx, 0, item);
+  queue.push(item);
+  queue.sort((a, b) => a.eventClass.priority - b.eventClass.priority || a.createdAt - b.createdAt);
+
+  while (queue.length > MECHANICS_CONFIG.maxQueueSize) {
+    queue.pop();
   }
+
   batchTotal = Math.max(batchTotal, batchDone + queue.length + (isPrinting ? 1 : 0));
   return true;
+}
+
+function getQueueSpeedMultiplier() {
+  if (queue.length <= MECHANICS_CONFIG.burstThreshold) return 1;
+  const extra = Math.min(1, (queue.length - MECHANICS_CONFIG.burstThreshold) / 14);
+  return 1 + extra * (MECHANICS_CONFIG.maxBurstMultiplier - 1);
 }
 
 function updateHud() {
@@ -715,6 +793,7 @@ function updateHud() {
 }
 
 function startNextPrint() {
+  pruneExpiredComments(Date.now());
   if (isPaused || isPrinting || queue.length === 0) {
     printingPill.style.display = "none";
     if (queue.length === 0 && !isPrinting) {
@@ -822,6 +901,7 @@ function connectLabServer() {
         const avatarImg = await loadAvatarImage(msg.avatarUrl);
         enqueueEvent({
           username: msg.username || "viewer",
+          coins: msg.coins ?? msg.diamondCount ?? 0,
           eventClass: msg.eventClass,
           kind: msg.kind,
           tier: msg.tier,
@@ -890,10 +970,11 @@ applyHandleBtn?.addEventListener("click", () => {
 
 let testIdx = 0;
 const testSamples = [
-  { kind: "comentar", username: "bia_live", tier: "standard", badge: "" },
-  { kind: "seguir", username: "dex_follow", tier: "rose", badge: "" },
-  { kind: "vip", username: "rei_vip", tier: "vip", badge: "" },
-  { kind: "lendario", username: "carlos_galaxia", tier: "legendary", badge: "" }
+  { kind: "comentar", username: "bia_live", coins: 0, tier: "standard", badge: "" },
+  { kind: "colorida", username: "dex_follow", coins: 5, tier: "rose", badge: "" },
+  { kind: "especial", username: "luna_prata", coins: 35, tier: "especial", badge: "" },
+  { kind: "premium", username: "rei_vip", coins: 250, tier: "vip", badge: "" },
+  { kind: "lendaria", username: "carlos_galaxia", coins: 1500, tier: "legendary", badge: "" }
 ];
 testPrintBtn?.addEventListener("click", () => {
   const raw = (handleInputEl?.value || "").trim().replace(/^@+/, "");
@@ -901,10 +982,21 @@ testPrintBtn?.addEventListener("click", () => {
   const username = raw || sample.username;
 
   if (labSocket?.readyState === WebSocket.OPEN) {
-    labSocket.send(JSON.stringify({ type: "LAB_SIMULATE", kind: sample.kind, username }));
+    labSocket.send(JSON.stringify({
+      type: "LAB_SIMULATE",
+      kind: sample.kind,
+      coins: sample.coins,
+      username
+    }));
     return;
   }
-  enqueueEvent({ username, eventClass: sample.kind, tier: sample.tier, badge: sample.badge });
+  enqueueEvent({
+    username,
+    coins: sample.coins,
+    eventClass: sample.kind,
+    tier: sample.tier,
+    badge: sample.badge
+  });
   updateHud();
   startNextPrint();
 });
@@ -923,7 +1015,8 @@ function animate() {
   const t = clock.elapsedTime;
 
   if (isPrinting && activeEntry) {
-    printElapsedMs += dt * 1000;
+    const speedMult = getQueueSpeedMultiplier();
+    printElapsedMs += dt * 1000 * speedMult;
     const p = Math.min(1, printElapsedMs / printDurationMs);
     const deltaP = Math.max(0, p - lastProgress);
     lastProgress = p;
