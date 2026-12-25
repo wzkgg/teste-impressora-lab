@@ -746,7 +746,6 @@ function enqueueEvent(rawEvent) {
     rawEvent.badge
   );
 
-  // Promoção na fila: se já estava como comentário e mandou presente, sobe para a nova classe
   const existingIdx = queue.findIndex((q) => q.handle.toLowerCase() === key);
   if (existingIdx !== -1) {
     const existing = queue[existingIdx];
@@ -846,22 +845,44 @@ function fitCameraForViewport() {
 fitCameraForViewport();
 window.addEventListener("resize", fitCameraForViewport);
 
-// --- WEBSOCKET ONLINE (SEM LOCALHOST EM PRODUÇÃO) ---
-const ONLINE_WS_DEFAULT =
-  window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
-    ? ""
-    : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}`;
+// --- WEBSOCKET COM MEMÓRIA LOCAL + ENVIO PENDENTE ---
+const WS_STORAGE_KEY = "printer3d_ws_url";
+const savedWs = (() => {
+  try {
+    return localStorage.getItem(WS_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+})();
 
-const LAB_WS_URL = urlParams.get("ws") || ONLINE_WS_DEFAULT;
+const paramWs = (urlParams.get("ws") || "").trim();
+if (paramWs) {
+  try {
+    localStorage.setItem(WS_STORAGE_KEY, paramWs);
+  } catch {}
+}
+
+const isGithubPages = window.location.hostname.endsWith("github.io");
+const LAB_WS_URL = paramWs || savedWs || (isGithubPages ? "" : "");
+
 let labSocket = null;
 let reconnectDelayMs = 1000;
 let reconnectTimer = null;
+let pendingTargetUser = "";
+
+function sendWs(payload) {
+  if (labSocket?.readyState === WebSocket.OPEN) {
+    labSocket.send(JSON.stringify(payload));
+    return true;
+  }
+  return false;
+}
 
 function connectLabServer() {
   clearTimeout(reconnectTimer);
   if (!LAB_WS_URL) {
     if (statusLineEl) {
-      statusLineEl.textContent = "Defina ?ws=wss://seu-servidor";
+      statusLineEl.textContent = "Modo local (adicione ?ws=wss://seu-servidor)";
       statusLineEl.classList.remove("is-ok");
     }
     return;
@@ -878,6 +899,12 @@ function connectLabServer() {
     if (statusLineEl) {
       statusLineEl.textContent = `WS conectado (${LAB_WS_URL})`;
       statusLineEl.classList.add("is-ok");
+    }
+    const currentInput = (handleInputEl?.value || "").trim().replace(/^@+/, "");
+    const userToSend = pendingTargetUser || currentInput;
+    if (userToSend) {
+      sendWs({ type: "SET_TARGET_USER", username: userToSend });
+      pendingTargetUser = "";
     }
   });
   labSocket.addEventListener("message", async (ev) => {
@@ -955,16 +982,16 @@ restorePillEl?.addEventListener("click", () => {
 });
 pauseBtn?.addEventListener("click", () => {
   isPaused = !isPaused;
-  if (labSocket?.readyState === WebSocket.OPEN) {
-    labSocket.send(JSON.stringify({ type: "SET_PAUSED", paused: isPaused }));
-  }
+  sendWs({ type: "SET_PAUSED", paused: isPaused });
   updateHud();
   if (!isPaused) startNextPrint();
 });
 applyHandleBtn?.addEventListener("click", () => {
   const raw = (handleInputEl?.value || "").trim().replace(/^@+/, "");
-  if (raw && labSocket?.readyState === WebSocket.OPEN) {
-    labSocket.send(JSON.stringify({ type: "SET_TARGET_USER", username: raw }));
+  if (!raw) return;
+  pendingTargetUser = raw;
+  if (!sendWs({ type: "SET_TARGET_USER", username: raw }) && statusLineEl) {
+    statusLineEl.textContent = `Guardado @${raw} — envia ao ligar`;
   }
 });
 
@@ -981,13 +1008,7 @@ testPrintBtn?.addEventListener("click", () => {
   const sample = testSamples[testIdx++ % testSamples.length];
   const username = raw || sample.username;
 
-  if (labSocket?.readyState === WebSocket.OPEN) {
-    labSocket.send(JSON.stringify({
-      type: "LAB_SIMULATE",
-      kind: sample.kind,
-      coins: sample.coins,
-      username
-    }));
+  if (sendWs({ type: "LAB_SIMULATE", kind: sample.kind, coins: sample.coins, username })) {
     return;
   }
   enqueueEvent({
@@ -1004,7 +1025,7 @@ clearQueueBtn?.addEventListener("click", () => {
   queue.length = 0;
   batchDone = 0;
   batchTotal = 0;
-  if (labSocket?.readyState === WebSocket.OPEN) labSocket.send(JSON.stringify({ type: "CLEAR_QUEUE" }));
+  sendWs({ type: "CLEAR_QUEUE" });
   updateHud();
 });
 
