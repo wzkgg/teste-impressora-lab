@@ -8,7 +8,7 @@ const INTER_PRINT_DELAY_MS = 650;
 const MAX_LINE_PHOTOS = 6;
 const AVATAR_TIMEOUT_MS = 2500;
 
-const PC_LOCAL_IP = '192.168.1.3'; // <-- Troque pelo IPv4 do seu PC (ipconfig)
+const PC_LOCAL_IP = '192.168.1.6'; // <-- Troque pelo IPv4 do seu PC (ipconfig)
 const STORAGE_HANDLE_KEY = 'tiktok_live_target_handle';
 const STORAGE_WS_KEY = 'printer_ws_url';
 const STORAGE_HIDDEN_KEY = 'tiktok_live_control_hidden';
