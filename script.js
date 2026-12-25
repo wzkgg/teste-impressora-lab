@@ -27,13 +27,13 @@ const SIZE_LOCK = {
   paperHeight: 13.6,
   paperY: -2.15,
   slotTopY: 2.62,
-  maxVisibleCards: 4,
+  maxVisibleCards: 3,
   cardGap: 0.22,
   cardSizes: {
-    comentar: { width: 4.16, height: 1.52 },
-    seguir: { width: 4.2, height: 1.58 },
-    vip: { width: 4.26, height: 1.72 },
-    lendario: { width: 4.34, height: 2.42 }
+    comentar: { width: 4.24, height: 2.25 },
+    seguir: { width: 4.28, height: 2.35 },
+    vip: { width: 4.34, height: 2.55 },
+    lendario: { width: 4.42, height: 3.35 }
   },
   cameraPortraitZ: 13.4,
   cameraMidZ: 11.6,
@@ -79,7 +79,7 @@ const EVENT_CLASSES = {
     borderColor: "#94a3b8",
     accent: "#94a3b8",
     beamHex: 0x94a3b8,
-    borderWidth: 9,
+    borderWidth: 5,
     durationMs: 1650,
     cooldownMs: 120000
   }),
@@ -90,7 +90,7 @@ const EVENT_CLASSES = {
     borderColor: "#38bdf8",
     accent: "#38bdf8",
     beamHex: 0x38bdf8,
-    borderWidth: 11,
+    borderWidth: 6,
     durationMs: 1850
   }),
   vip: new PrinterEventClass({
@@ -100,7 +100,7 @@ const EVENT_CLASSES = {
     borderColor: "#f59e0b",
     accent: "#f59e0b",
     beamHex: 0xf59e0b,
-    borderWidth: 14,
+    borderWidth: 7,
     durationMs: 2200,
     cutSnap: true
   }),
@@ -111,7 +111,7 @@ const EVENT_CLASSES = {
     borderColor: "#facc15",
     accent: "#fde047",
     beamHex: 0xfacc15,
-    borderWidth: 16,
+    borderWidth: 8,
     durationMs: 2750,
     dotPattern: true,
     cutSnap: true
@@ -384,7 +384,6 @@ supplyRoll.rotation.z = Math.PI / 2;
 supplyRoll.position.set(0, 0.42, -0.34);
 gantryGroup.add(supplyRoll);
 
-// Sombra discreta logo abaixo da fenda, atrás dos cartões
 const slotShadow = new THREE.Mesh(
   new THREE.PlaneGeometry(SIZE_LOCK.paperWidth, 0.24),
   new THREE.MeshBasicMaterial({ color: 0x090604, transparent: true, opacity: 0.25 })
@@ -420,7 +419,6 @@ const headBeam = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.05, 0.08), headBea
 headBeam.position.set(0, -0.24, 0.08);
 printHeadGroup.add(headBeam);
 
-// Papel com proporção quadrada de tile para furos redondos sem esticar
 const PAPER_TILE_WORLD_H = 2.4;
 function createRealPaperTexture() {
   const c = document.createElement("canvas");
@@ -436,7 +434,6 @@ function createRealPaperTexture() {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Linha sutil de serrilha
   ctx.strokeStyle = "rgba(120, 110, 95, 0.25)";
   ctx.setLineDash([6, 6]);
   ctx.beginPath();
@@ -469,7 +466,6 @@ const feedPaper = new THREE.Mesh(
 feedPaper.position.set(0, SIZE_LOCK.paperY, -0.06);
 feedGroup.add(feedPaper);
 
-// Tampa superior discreta (não vira paredão preto)
 const topCover = new THREE.Mesh(
   new THREE.BoxGeometry(5.95, 0.9, 0.22),
   new THREE.MeshBasicMaterial({ color: 0x1b120c })
@@ -526,18 +522,18 @@ async function loadAvatarImage(url) {
   return loaded;
 }
 
-function drawAvatarFallback(ctx, x, y, size, handle, accent) {
+function drawAvatarFallback(ctx, x, y, w, h, handle, accent) {
   ctx.fillStyle = "#1e293b";
-  ctx.fillRect(x, y, size, size);
+  ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = accent;
-  ctx.lineWidth = 5;
-  ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
+  ctx.lineWidth = 4;
+  ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
   const letra = String(handle || "V").replace(/^@/, "").charAt(0).toUpperCase() || "V";
   ctx.fillStyle = "#f8fafc";
-  ctx.font = "900 84px sans-serif";
+  ctx.font = "900 108px sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(letra, x + size / 2, y + size / 2 + 4);
+  ctx.fillText(letra, x + w / 2, y + h / 2 + 4);
   ctx.textBaseline = "alphabetic";
 }
 
@@ -557,47 +553,43 @@ function renderCardTexture(entry) {
   ctx.fillStyle = cls.frameColor;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+  const inset = isDark ? 8 : 6;
   ctx.strokeStyle = cls.borderColor;
   ctx.lineWidth = cls.borderWidth;
-  ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+  ctx.strokeRect(inset, inset, canvas.width - inset * 2, canvas.height - inset * 2);
 
   if (cls.dotPattern) {
-    ctx.fillStyle = "rgba(250, 204, 21, 0.16)";
-    for (let y = 26; y < canvas.height - 18; y += 22) {
-      for (let x = 26; x < canvas.width - 18; x += 22) {
-        ctx.fillRect(x, y, 4, 4);
+    ctx.fillStyle = "rgba(250, 204, 21, 0.14)";
+    for (let y = 20; y < canvas.height - 16; y += 24) {
+      for (let x = 20; x < canvas.width - 16; x += 24) {
+        ctx.fillRect(x, y, 3, 3);
       }
     }
-  } else if (cls.id === "vip") {
-    ctx.fillStyle = "rgba(245, 158, 11, 0.08)";
-    ctx.fillRect(14, 14, canvas.width - 28, canvas.height - 28);
-  } else if (cls.id === "seguir") {
-    ctx.fillStyle = "rgba(56, 189, 248, 0.09)";
-    ctx.fillRect(14, 14, canvas.width - 28, 14);
   }
 
-  const pad = 16;
-  const labelH = 42;
-  const avSize = Math.max(72, Math.min(canvas.width * 0.32, canvas.height - pad * 2 - labelH - 8));
-  const avX = Math.round((canvas.width - avSize) / 2);
-  const avY = pad;
+  // Foto ocupando quase toda a largura e altura útil; @usuario embaixo
+  const padX = 14;
+  const padTop = 14;
+  const footerH = 52;
+  const photoW = canvas.width - padX * 2;
+  const photoH = Math.max(96, canvas.height - padTop - footerH - 10);
 
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(avX, avY, avSize, avSize, 20);
+  ctx.roundRect(padX, padTop, photoW, photoH, 18);
   ctx.clip();
   if (item.avatarImg) {
-    ctx.drawImage(item.avatarImg, avX, avY, avSize, avSize);
+    ctx.drawImage(item.avatarImg, padX, padTop, photoW, photoH);
   } else {
-    drawAvatarFallback(ctx, avX, avY, avSize, item.handle, cls.accent);
+    drawAvatarFallback(ctx, padX, padTop, photoW, photoH, item.handle, cls.accent);
   }
   ctx.restore();
 
   ctx.fillStyle = isDark ? "#fef9c3" : "#0f172a";
-  ctx.font = "900 34px sans-serif";
+  ctx.font = "900 36px sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(item.handle, canvas.width / 2, canvas.height - pad - labelH * 0.45);
+  ctx.fillText(item.handle, canvas.width / 2, canvas.height - footerH * 0.52);
   ctx.textBaseline = "alphabetic";
 
   ctx.restore();
@@ -634,7 +626,7 @@ function createFeedEntry(item) {
 
   const canvas = document.createElement("canvas");
   canvas.width = 512;
-  canvas.height = Math.max(180, Math.round(512 * (h / w)));
+  canvas.height = Math.max(220, Math.round(512 * (h / w)));
   const ctx = canvas.getContext("2d");
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -775,14 +767,26 @@ function fitCameraForViewport() {
 fitCameraForViewport();
 window.addEventListener("resize", fitCameraForViewport);
 
-// --- WEBSOCKET COM BACKOFF ---
-const LAB_WS_URL = urlParams.get("ws") || "ws://localhost:3001";
+// --- WEBSOCKET ONLINE (SEM LOCALHOST EM PRODUÇÃO) ---
+const ONLINE_WS_DEFAULT =
+  window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+    ? ""
+    : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}`;
+
+const LAB_WS_URL = urlParams.get("ws") || ONLINE_WS_DEFAULT;
 let labSocket = null;
 let reconnectDelayMs = 1000;
 let reconnectTimer = null;
 
 function connectLabServer() {
   clearTimeout(reconnectTimer);
+  if (!LAB_WS_URL) {
+    if (statusLineEl) {
+      statusLineEl.textContent = "Defina ?ws=wss://seu-servidor";
+      statusLineEl.classList.remove("is-ok");
+    }
+    return;
+  }
   try {
     labSocket = new WebSocket(LAB_WS_URL);
   } catch {
@@ -928,7 +932,6 @@ function animate() {
     activeEntry.mesh.scale.y = activeEntry.progress;
     applyUnfoldWave(activeEntry, t);
 
-    // Mesma direção das fotos (descendo)
     const deltaWorldY = deltaP * activeEntry.h;
     feedPaperTex.offset.y += deltaWorldY / PAPER_TILE_WORLD_H;
 
