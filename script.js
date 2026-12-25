@@ -1,643 +1,787 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/+esm';
-import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js/+esm';
-import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js/+esm';
 
 const PC_LOCAL_IP = '192.168.1.6';
 const STORAGE_HANDLE_KEY = 'tiktok_live_target_handle';
 const STORAGE_WS_KEY = 'printer_ws_url';
 const STORAGE_PAUSED_KEY = 'tiktok_live_paused';
-const STORAGE_HIDDEN_KEY = 'tiktok_live_control_hidden';
-const STORAGE_OPEN_KEY = 'tiktok_live_control_open';
 
-const TIER_PRIORITY = { lendaria: 5, premium: 4, especial: 3, colorida: 2, comentar: 1 };
-const TIER_STYLE = {
-    comentar: { label: 'COMENTAR', accent: '#94a3b8', badge: '💬', hex: 0x94a3b8, grayscale: true, coins: 0 },
-    colorida: { label: 'COLORIDA', accent: '#38bdf8', badge: '✨', hex: 0x38bdf8, grayscale: false, coins: 1 },
-    especial: { label: 'ESPECIAL', accent: '#c084fc', badge: '⚡', hex: 0xc084fc, grayscale: false, coins: 10 },
-    premium:  { label: 'PREMIUM',  accent: '#ffd700', badge: '💎', hex: 0xffd700, grayscale: false, coins: 100 },
-    lendaria: { label: 'LENDÁRIA', accent: '#ff4d8d', badge: '👑', hex: 0xff4d8d, grayscale: false, coins: 1000 }
+const TOTAL_LINES = 12;
+const MAX_QUEUE_FRONT = 40;
+const COMMENT_COOLDOWN_MS = 12000;
+const EJECT_Z_LIMIT = 5.6;
+
+const TIER_META = {
+  comentar: {
+    label: 'PRINT',
+    sub: 'comentar',
+    badge: '💬',
+    border: '#cbd5e1',
+    bgTop: '#f8fafc',
+    bgBot: '#e2e8f0',
+    ink: '#0f172a',
+    accent: 0x94a3b8,
+    coins: 0,
+    prio: 1,
+    gray: true
+  },
+  colorida: {
+    label: 'COLORIDA',
+    sub: 'seguir / rosa',
+    badge: '✨',
+    border: '#38bdf8',
+    bgTop: '#e0f2fe',
+    bgBot: '#bae6fd',
+    ink: '#0f172a',
+    accent: 0x38bdf8,
+    coins: 1,
+    prio: 2,
+    gray: false
+  },
+  especial: {
+    label: 'ESPECIAL',
+    sub: 'full page',
+    badge: '⚡',
+    border: '#c084fc',
+    bgTop: '#f3e8ff',
+    bgBot: '#ddd6fe',
+    ink: '#1e1b4b',
+    accent: 0xc084fc,
+    coins: 10,
+    prio: 3,
+    gray: false
+  },
+  premium: {
+    label: 'GOLD FRAME',
+    sub: 'premium',
+    badge: '💎',
+    border: '#fbbf24',
+    bgTop: '#2b1e07',
+    bgBot: '#140e04',
+    ink: '#fef08a',
+    accent: 0xfbbf24,
+    coins: 100,
+    prio: 4,
+    gray: false
+  },
+  lendaria: {
+    label: 'LEGENDARY',
+    sub: 'galáxia',
+    badge: '👑',
+    border: '#ff4d8d',
+    bgTop: '#2d0c3b',
+    bgBot: '#12071c',
+    ink: '#ffd04d',
+    accent: 0xff4d8d,
+    coins: 1000,
+    prio: 5,
+    gray: false
+  }
 };
 
-const COOLDOWN_COMENTARIO_MS = 15000;
-const INTER_PRINT_DELAY_MS = 650;
-const MAX_FEED_CARDS = 6;
-const AVATAR_TIMEOUT_MS = 2500;
-
 function resolveWsUrl() {
-    const params = new URLSearchParams(window.location.search);
-    const paramWs = (params.get('ws') || '').trim();
-    let savedWs = '';
-    try {
-        if (paramWs) localStorage.setItem(STORAGE_WS_KEY, paramWs);
-        savedWs = localStorage.getItem(STORAGE_WS_KEY) || '';
-    } catch {}
-
-    if (paramWs) return paramWs;
-    if (savedWs) return savedWs;
-
-    const host = window.location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1') return 'ws://localhost:3001';
-    return `ws://${PC_LOCAL_IP}:3001`;
+  const params = new URLSearchParams(window.location.search);
+  const fromQuery = (params.get('ws') || '').trim();
+  let saved = '';
+  try {
+    if (fromQuery) localStorage.setItem(STORAGE_WS_KEY, fromQuery);
+    saved = localStorage.getItem(STORAGE_WS_KEY) || '';
+  } catch {}
+  if (fromQuery) return fromQuery;
+  if (saved) return saved;
+  const host = window.location.hostname;
+  if (host === 'localhost' || host === '127.0.0.1') return 'ws://localhost:3001';
+  return `ws://${PC_LOCAL_IP}:3001`;
 }
 
-const WS_URL = resolveWsUrl();
+let WS_URL = resolveWsUrl();
 
-let totalImpressas = 0;
-let isPrinting = false;
-let isPaused = false;
-try { isPaused = localStorage.getItem(STORAGE_PAUSED_KEY) === '1'; } catch {}
+// --- 1. HUD AUTÔNOMO ---
+function mountHud() {
+  if (!document.getElementById('canvas-container')) {
+    const c = document.createElement('div');
+    c.id = 'canvas-container';
+    document.body.prepend(c);
+  }
 
-let audioCtx = null;
-let nextPrintTimer = null;
-let activeSocket = null;
-let reconnectTimer = null;
-let activePrintJob = null;
+  if (!document.getElementById('lp-style')) {
+    const style = document.createElement('style');
+    style.id = 'lp-style';
+    style.textContent = `
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1d1108; font-family: system-ui, -apple-system, sans-serif; color: #f8fafc; user-select: none; }
+      #canvas-container { position: fixed; inset: 0; }
+      .lp-hud { position: fixed; inset: 0; z-index: 20; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 12px; }
+      .lp-top { display: flex; flex-direction: column; gap: 8px; }
+      .lp-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .lp-pill { pointer-events: auto; background: rgba(18, 12, 7, 0.88); border: 1.5px solid rgba(251, 191, 36, 0.55); border-radius: 14px; padding: 7px 13px; font-weight: 800; font-size: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.45); backdrop-filter: blur(6px); }
+      .lp-status { margin: 0 auto; border-radius: 999px; padding: 8px 18px; font-size: 13px; color: #fef3c7; text-align: center; max-width: 92vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .lp-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; max-width: 460px; width: 100%; margin: 0 auto; }
+      .lp-card { background: rgba(20, 14, 9, 0.82); border: 1.5px solid rgba(255,255,255,.16); border-radius: 13px; padding: 6px 10px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; box-shadow: 0 5px 12px rgba(0,0,0,.35); transition: transform .15s ease, box-shadow .15s ease; }
+      .lp-card.active { transform: scale(1.03); box-shadow: 0 0 16px rgba(251,191,36,.55); }
+      .lp-card b { font-size: 11px; display: block; }
+      .lp-card small { opacity: .75; font-size: 10px; }
+      .lp-card[data-tier="comentar"] { border-color: #94a3b8; }
+      .lp-card[data-tier="colorida"] { border-color: #38bdf8; }
+      .lp-card[data-tier="especial"] { border-color: #c084fc; }
+      .lp-card[data-tier="premium"]  { border-color: #fbbf24; }
+      .lp-card[data-tier="lendaria"] { border-color: #ff4d8d; grid-column: span 2; }
+      #lp-pause { pointer-events: auto; position: fixed; left: 50%; top: 43%; transform: translate(-50%, -50%); z-index: 25; width: 74px; height: 74px; border-radius: 999px; border: 2px solid rgba(255,255,255,.55); background: rgba(24,24,28,.72); color: #fff; font-size: 26px; font-weight: 900; cursor: pointer; backdrop-filter: blur(5px); box-shadow: 0 10px 26px rgba(0,0,0,.55); }
+      #lp-pause.paused { background: rgba(217,119,6,.95); border-color: #fef08a; }
+      #lp-toggle { pointer-events: auto; background: #0f172a; color: #f8fafc; border: 1px solid rgba(148,163,184,.45); border-radius: 12px; padding: 8px 12px; font-weight: 800; font-size: 12px; cursor: pointer; }
+      #lp-drawer { display: none; pointer-events: auto; position: fixed; top: 58px; left: 12px; z-index: 35; width: 278px; padding: 12px; border-radius: 14px; background: rgba(15,23,42,.96); border: 1px solid rgba(255,255,255,.18); flex-direction: column; gap: 7px; box-shadow: 0 14px 30px rgba(0,0,0,.6); }
+      #lp-drawer.open { display: flex; }
+      #lp-drawer input { padding: 7px 9px; border-radius: 9px; border: 1px solid #334155; background: #020617; color: #fff; font-size: 12px; }
+      #lp-drawer button { padding: 7px 10px; border-radius: 9px; border: 0; font-weight: 700; font-size: 12px; cursor: pointer; color: #fff; background: #1e293b; }
+      #lp-drawer .primary { background: #f59e0b; color: #111827; }
+      #lp-ws-status { font-size: 11px; color: #cbd5e1; word-break: break-all; line-height: 1.35; }
+      .lp-bottom { display: flex; justify-content: space-between; gap: 8px; }
+    `;
+    document.head.appendChild(style);
+  }
 
-const queue = [];
-const feedCards = [];
-const particles = [];
-const recentCommentUsers = new Map();
+  if (!document.getElementById('lp-root')) {
+    const root = document.createElement('div');
+    root.id = 'lp-root';
+    root.innerHTML = `
+      <div class="lp-hud">
+        <div class="lp-top">
+          <div class="lp-bar">
+            <button id="lp-toggle" type="button">☰ Live / Lab</button>
+            <div class="lp-pill" id="lp-queue">🖨️ 0 in queue</div>
+          </div>
+          <div class="lp-pill lp-status" id="lp-status">Aguardando impressão…</div>
+          <div class="lp-cards">
+            <div class="lp-card" data-tier="comentar"><div><b>💬 PRINT</b><small>comentar</small></div><span>any</span></div>
+            <div class="lp-card" data-tier="colorida"><div><b>✨ COLORIDA</b><small>seguir / rosa</small></div><span>1+</span></div>
+            <div class="lp-card" data-tier="especial"><div><b>⚡ ESPECIAL</b><small>full page</small></div><span>10+</span></div>
+            <div class="lp-card" data-tier="premium"><div><b>💎 GOLD FRAME</b><small>premium</small></div><span>100+</span></div>
+            <div class="lp-card" data-tier="lendaria"><div><b>👑 LEGENDARY</b><small>galáxia</small></div><span>1000+</span></div>
+          </div>
+        </div>
+        <div class="lp-bottom">
+          <div class="lp-pill" id="lp-total">0 impressas</div>
+          <div class="lp-pill" id="lp-target">@ —</div>
+        </div>
+      </div>
+      <button id="lp-pause" type="button" title="Pausar / Retomar">II</button>
+      <div id="lp-drawer">
+        <input id="lp-handle" type="text" placeholder="@ da live (ex: usuario)" />
+        <button id="lp-apply" class="primary" type="button">Aplicar @</button>
+        <input id="lp-ws-input" type="text" placeholder="ws://192.168.1.6:3001 ou wss://..." />
+        <button id="lp-ws-apply" type="button">Salvar e reconectar WS</button>
+        <button id="lp-sim" type="button">Simular próxima faixa</button>
+        <button id="lp-clear" type="button">Limpar fila</button>
+        <div id="lp-ws-status">Conectando…</div>
+      </div>
+    `;
+    document.body.appendChild(root);
+  }
+}
+mountHud();
 
-// --- 1. CENA 3D (FEED 3D) ---
-const container = document.getElementById('canvas-container') || document.body;
+// --- 2. CENA 3D TOP-DOWN ---
+const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0c0e14);
-scene.fog = new THREE.FogExp2(0x0c0e14, 0.018);
+scene.background = new THREE.Color(0x1d1108);
 
-function getCameraConfig() {
-    const portrait = window.innerHeight > window.innerWidth;
-    return {
-        fov: portrait ? 52 : 42,
-        pos: portrait ? [0, 2.8, 11.4] : [0, 2.35, 9.8],
-        target: [0, portrait ? 1.75 : 1.55, -0.8]
-    };
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 60);
+function updateCamera() {
+  const portrait = window.innerHeight > window.innerWidth;
+  camera.fov = portrait ? 48 : 42;
+  camera.position.set(0, portrait ? 11.4 : 10.2, portrait ? 2.4 : 2.1);
+  camera.lookAt(0, 0, 0.55);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
 }
-
-const camCfg = getCameraConfig();
-const camera = new THREE.PerspectiveCamera(camCfg.fov, window.innerWidth / window.innerHeight, 0.1, 100);
-camera.position.set(...camCfg.pos);
+updateCamera();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
 container.appendChild(renderer.domElement);
 
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.06;
-controls.enablePan = false;
-controls.minDistance = 4.5;
-controls.maxDistance = 16;
-controls.maxPolarAngle = Math.PI * 0.49;
-controls.target.set(...camCfg.target);
-controls.update();
-
-// --- 2. LUZES ---
-scene.add(new THREE.HemisphereLight(0xf8fafc, 0x111827, 1.0));
-const keyLight = new THREE.DirectionalLight(0xfff5e4, 2.3);
-keyLight.position.set(4, 8, 6);
+scene.add(new THREE.HemisphereLight(0xfff3dc, 0x3b1e0c, 1.25));
+const keyLight = new THREE.DirectionalLight(0xfff5e4, 2.2);
+keyLight.position.set(2.8, 12, 3.2);
 keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.mapSize.set(1024, 1024);
 scene.add(keyLight);
 
-const slotGlowLight = new THREE.PointLight(0x38bdf8, 0, 4.5);
-slotGlowLight.position.set(0, 1.65, -0.2);
-scene.add(slotGlowLight);
+function createWoodTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#7c441c';
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 64; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(38,16,4,0.22)' : 'rgba(226,154,90,0.12)';
+    ctx.fillRect(i * 8, 0, 6, 512);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2, 3);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 
-// --- 3. BASE & MESA DO FEED ---
-const floor = new THREE.Mesh(
-    new THREE.CylinderGeometry(12, 12, 0.35, 64),
-    new THREE.MeshStandardMaterial({ color: 0x151821, roughness: 0.42, metalness: 0.35 })
+const desk = new THREE.Mesh(
+  new THREE.PlaneGeometry(20, 24),
+  new THREE.MeshStandardMaterial({ map: createWoodTexture(), roughness: 0.68, metalness: 0.06 })
 );
-floor.position.y = -0.18;
-floor.receiveShadow = true;
-scene.add(floor);
+desk.rotation.x = -Math.PI / 2;
+desk.position.y = -0.25;
+desk.receiveShadow = true;
+scene.add(desk);
 
-// --- 4. IMPRESSORA 3D DO FEED ---
-const printerGroup = new THREE.Group();
-printerGroup.position.set(0, 0, -0.35);
-scene.add(printerGroup);
-
-const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0xf1f5f9, roughness: 0.28, clearcoat: 0.3 });
-const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.5 });
-const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.22, metalness: 0.88 });
-
-const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.25, 2.1), darkMat);
-baseMesh.position.y = 0.125;
-baseMesh.castShadow = true;
-printerGroup.add(baseMesh);
-
-const shellMesh = new THREE.Mesh(new THREE.BoxGeometry(2.55, 1.05, 1.98), bodyMat);
-shellMesh.position.y = 0.76;
-shellMesh.castShadow = true;
-shellMesh.receiveShadow = true;
-printerGroup.add(shellMesh);
-
-const slotGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-const slotGlowBar = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.04, 0.06), slotGlowMat);
-slotGlowBar.position.set(0, 1.29, -0.02);
-printerGroup.add(slotGlowBar);
-
-// OLED do feed
-const oledCanvas = document.createElement('canvas');
-oledCanvas.width = 256;
-oledCanvas.height = 128;
-const oledCtx = oledCanvas.getContext('2d');
-const oledTex = new THREE.CanvasTexture(oledCanvas);
-
-const oledPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.35), new THREE.MeshBasicMaterial({ map: oledTex }));
-oledPlane.position.set(-0.82, 1.36, 0.62);
-oledPlane.rotation.x = -0.55;
-printerGroup.add(oledPlane);
-
-function updateOled(title, sub, accent = '#38bdf8') {
-    oledCtx.fillStyle = '#050a14';
-    oledCtx.fillRect(0, 0, 256, 128);
-    oledCtx.strokeStyle = accent;
-    oledCtx.lineWidth = 4;
-    oledCtx.strokeRect(6, 6, 244, 116);
-    oledCtx.fillStyle = accent;
-    oledCtx.font = 'bold 28px monospace';
-    oledCtx.textAlign = 'center';
-    oledCtx.fillText(title, 128, 56);
-    oledCtx.fillStyle = '#f8fafc';
-    oledCtx.font = 'bold 18px sans-serif';
-    oledCtx.fillText(sub, 128, 94);
-    oledTex.needsUpdate = true;
+function createTractorPaperTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 1024;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f5f2eb';
+  ctx.fillRect(0, 0, 512, 1024);
+  ctx.fillStyle = '#e5dfd3';
+  ctx.fillRect(0, 0, 46, 1024);
+  ctx.fillRect(466, 0, 46, 1024);
+  ctx.fillStyle = '#2a1a0e';
+  for (let y = 24; y < 1024; y += 48) {
+    ctx.beginPath();
+    ctx.arc(23, y, 8.5, 0, Math.PI * 2);
+    ctx.arc(489, y, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1, 2);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
-function setIdleOled() {
-    if (isPaused) updateOled('PAUSED', 'FILA PAUSADA', '#fbbf24');
-    else if (queue.length > 0) updateOled('NEXT', queue[0].nome.slice(0, 14), '#38bdf8');
-    else updateOled('READY', `TOTAL: ${totalImpressas}`, '#22c55e');
-}
-setIdleOled();
+const paperTex = createTractorPaperTexture();
+const paperMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(4.5, 12.2),
+  new THREE.MeshStandardMaterial({ map: paperTex, roughness: 0.86 })
+);
+paperMesh.rotation.x = -Math.PI / 2;
+paperMesh.position.set(0, -0.08, 0.45);
+paperMesh.receiveShadow = true;
+scene.add(paperMesh);
 
-// --- 5. TRILHO / VARAL DO FEED 3D ---
-const feedGroup = new THREE.Group();
-feedGroup.position.set(0, 3.65, -1.9);
-scene.add(feedGroup);
-
-const railCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-2.6, 0.12, 0),
-    new THREE.Vector3(-1.3, -0.06, 0),
-    new THREE.Vector3(0, -0.14, 0),
-    new THREE.Vector3(1.3, -0.06, 0),
-    new THREE.Vector3(2.6, 0.12, 0)
-]);
-feedGroup.add(new THREE.Mesh(
-    new THREE.TubeGeometry(railCurve, 40, 0.02, 8, false),
-    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x38bdf8, emissiveIntensity: 0.35 })
-));
-
-[-2.55, 2.55].forEach((x) => {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 5.7, 16), darkMat);
-    post.position.set(x, -0.8, 0);
-    post.castShadow = true;
-    feedGroup.add(post);
-
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), goldMat);
-    cap.position.set(x, 2.08, 0);
-    feedGroup.add(cap);
+const guideMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.8 });
+[-2.28, 2.28].forEach((gx) => {
+  const g = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 11.4), guideMat);
+  g.position.set(gx, 0.0, 0.55);
+  scene.add(g);
 });
 
-// --- 6. UTILITÁRIOS DE TIER & TEXTURA ---
-function resolveTier(rawTier, coins = 0, eventClass = '') {
-    const v = String(eventClass || rawTier || '').toLowerCase();
-    if (TIER_PRIORITY[v]) return v;
-    if (v === 'vip' || v === 'gold') return 'premium';
-    if (v === 'rose' || v === 'follow') return 'colorida';
-    if (v === 'standard' || v === 'chat') return 'comentar';
+const gantryGroup = new THREE.Group();
+gantryGroup.position.set(0, 0.48, -1.45);
+scene.add(gantryGroup);
 
-    const n = Number(coins) || 0;
-    if (n >= 1000) return 'lendaria';
-    if (n >= 100) return 'premium';
-    if (n >= 10) return 'especial';
-    if (n >= 1) return 'colorida';
-    return 'comentar';
-}
+const rail = new THREE.Mesh(
+  new THREE.BoxGeometry(6.9, 0.56, 0.78),
+  new THREE.MeshStandardMaterial({ color: 0x242830, roughness: 0.42, metalness: 0.72 })
+);
+rail.castShadow = true;
+gantryGroup.add(rail);
 
-function sanitizeHandle(raw) {
-    const clean = String(raw || 'Espectador').replace(/[\r\n]+/g, ' ').trim().replace(/^@+/, '');
-    return `@${clean || 'Espectador'}`;
-}
+const headMat = new THREE.MeshStandardMaterial({ color: 0x101318, roughness: 0.3, metalness: 0.85 });
+const head = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.66, 0.98), headMat);
+head.position.set(0, 0.06, 0.08);
+head.castShadow = true;
+gantryGroup.add(head);
 
-function loadImageSafe(url, timeoutMs = AVATAR_TIMEOUT_MS) {
-    return new Promise((resolve) => {
-        if (!url) return resolve(null);
-        let done = false;
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        const t = setTimeout(() => {
-            if (done) return;
-            done = true;
-            img.src = '';
-            resolve(null);
-        }, timeoutMs);
-        img.onload = () => { if (!done) { done = true; clearTimeout(t); resolve(img); } };
-        img.onerror = () => { if (!done) { done = true; clearTimeout(t); resolve(null); } };
-        img.src = url;
-    });
-}
+const ledMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+const led = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), ledMat);
+led.position.set(0, 0.42, 0.54);
+head.add(led);
 
-async function createCardTexture(item) {
-    const style = TIER_STYLE[item.tier] || TIER_STYLE.comentar;
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 640;
-    const ctx = canvas.getContext('2d');
-
-    ctx.fillStyle = item.tier === 'lendaria' ? '#2e1065' : (item.tier === 'premium' ? '#fef3c7' : '#f8fafc');
-    ctx.fillRect(0, 0, 512, 640);
-
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(32, 28, 448, 408);
-
-    const img = await loadImageSafe(item.avatarUrl);
-    if (img) {
-        ctx.save();
-        if (style.grayscale) ctx.filter = 'grayscale(100%) contrast(1.12)';
-        ctx.drawImage(img, 32, 28, 448, 408);
-        ctx.restore();
-    } else {
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 116px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(item.nome.slice(1, 3).toUpperCase(), 256, 268);
-    }
-
-    ctx.fillStyle = '#090d16';
-    ctx.fillRect(24, 448, 464, 108);
-    ctx.strokeStyle = style.accent;
-    ctx.lineWidth = 6;
-    ctx.strokeRect(24, 448, 464, 108);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 52px "Segoe UI", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(item.nome.slice(0, 15), 256, 518);
-
-    const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    ctx.fillStyle = item.tier === 'lendaria' ? '#f5d0fe' : '#334155';
-    ctx.font = 'bold 22px monospace';
-    ctx.fillText(`${style.badge} ${style.label} • ${hora}`, 256, 594);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    return tex;
-}
-
-// --- 7. ÁUDIO & PARTÍCULAS ---
-function getAudioContext() {
-    if (!audioCtx) {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (Ctx) audioCtx = new Ctx();
-    }
-    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-    return audioCtx;
-}
-
-function playPrintSound() {
-    const ctx = getAudioContext();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(190, now);
-    osc.frequency.linearRampToValueAtTime(280, now + 0.45);
-    gain.gain.setValueAtTime(0.06, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+// --- 3. ÁUDIO PROCEDURAL ---
+let audioCtx = null;
+function playTick(freq = 640, dur = 0.035, vol = 0.025) {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(audioCtx.destination);
     osc.start(now);
-    osc.stop(now + 1.25);
+    osc.stop(now + dur + 0.01);
+  } catch {}
 }
 
-function spawnParticles(origin, hex, count = 22) {
-    const geo = new THREE.OctahedronGeometry(0.06, 0);
-    for (let i = 0; i < count; i++) {
-        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 1 }));
-        mesh.position.copy(origin);
-        mesh.userData = {
-            vel: new THREE.Vector3((Math.random() - 0.5) * 3.4, Math.random() * 2.8 + 1.0, (Math.random() - 0.5) * 3.4),
-            rot: new THREE.Vector3(Math.random() * 7, Math.random() * 7, Math.random() * 7),
-            life: 1
-        };
-        scene.add(mesh);
-        particles.push(mesh);
+// --- 4. PARTÍCULAS ---
+const particles = [];
+function spawnBurst(pos, hex, count = 18) {
+  const geo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 1 }));
+    m.position.set(pos.x + (Math.random() - 0.5) * 2.4, 0.35, pos.z);
+    m.userData = {
+      vx: (Math.random() - 0.5) * 4.5,
+      vy: Math.random() * 3.2 + 1.2,
+      vz: (Math.random() - 0.5) * 4.5,
+      life: 1
+    };
+    scene.add(m);
+    particles.push(m);
+  }
+}
+
+// --- 5. FILA, TEXTURA E IMPRESSÃO ---
+const queue = [];
+const commentCooldown = new Map();
+let totalPrinted = 0;
+let isPaused = false;
+try { isPaused = localStorage.getItem(STORAGE_PAUSED_KEY) === '1'; } catch {}
+
+let currentJob = null;
+let isStartingJob = false;
+let jobSeq = 0;
+let socket = null;
+let reconnectTimer = null;
+let reconnectAttempt = 0;
+let simIndex = 0;
+
+const queueEl = document.getElementById('lp-queue');
+const statusEl = document.getElementById('lp-status');
+const totalEl = document.getElementById('lp-total');
+const targetEl = document.getElementById('lp-target');
+const pauseBtn = document.getElementById('lp-pause');
+const wsStatusEl = document.getElementById('lp-ws-status');
+
+function highlightTierCard(tier) {
+  document.querySelectorAll('.lp-card').forEach((el) => {
+    el.classList.toggle('active', Boolean(tier && el.dataset.tier === tier));
+  });
+}
+
+function normalizeTier(tier, coins = 0, eventClass = '') {
+  const k = String(eventClass || tier || '').toLowerCase();
+  if (TIER_META[k]) return k;
+  const n = Number(coins) || 0;
+  if (n >= 1000) return 'lendaria';
+  if (n >= 100) return 'premium';
+  if (n >= 10) return 'especial';
+  if (n >= 1) return 'colorida';
+  return 'comentar';
+}
+
+function syncHud() {
+  queueEl.textContent = `🖨️ ${queue.length} in queue`;
+  totalEl.textContent = `${totalPrinted} impressas`;
+  pauseBtn.textContent = isPaused ? '▶' : 'II';
+  pauseBtn.classList.toggle('paused', isPaused);
+
+  if (currentJob) {
+    statusEl.textContent = `Printing ${currentJob.username} • ${currentJob.line}/${TOTAL_LINES}`;
+    highlightTierCard(currentJob.tier);
+    ledMat.color.setHex(isPaused ? 0xf59e0b : currentJob.meta.accent);
+  } else if (isPaused) {
+    statusEl.textContent = 'Pausado';
+    highlightTierCard(null);
+    ledMat.color.setHex(0xf59e0b);
+  } else if (queue.length > 0) {
+    statusEl.textContent = `Próximo: ${queue[0].username}`;
+    highlightTierCard(queue[0].tier);
+    ledMat.color.setHex(0x38bdf8);
+  } else {
+    statusEl.textContent = 'Aguardando impressão…';
+    highlightTierCard(null);
+    ledMat.color.setHex(0x22c55e);
+  }
+}
+
+function loadImageSafe(url) {
+  return new Promise((resolve) => {
+    if (!url) return resolve(null);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const t = setTimeout(() => { img.src = ''; resolve(null); }, 2500);
+    img.onload = () => {
+      clearTimeout(t);
+      resolve(img.naturalWidth > 0 ? img : null);
+    };
+    img.onerror = () => { clearTimeout(t); resolve(null); };
+    img.src = url;
+  });
+}
+
+function createJobSurface(job) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 680;
+  canvas.height = 480;
+  const ctx = canvas.getContext('2d');
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return { canvas, ctx, texture };
+}
+
+function renderJobSurface(job, progress) {
+  const { ctx, texture } = job.surface;
+  const meta = job.meta;
+  ctx.clearRect(0, 0, 680, 480);
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 480);
+  grad.addColorStop(0, meta.bgTop);
+  grad.addColorStop(1, meta.bgBot);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 680, 480);
+
+  ctx.strokeStyle = meta.border;
+  ctx.lineWidth = 16;
+  ctx.strokeRect(14, 14, 652, 452);
+
+  if (job.tier === 'lendaria' || job.tier === 'premium') {
+    ctx.fillStyle = 'rgba(255, 232, 140, 0.35)';
+    for (let i = 0; i < 24; i++) {
+      const x = 42 + ((i * 113) % 596);
+      const y = 38 + ((i * 71) % 270);
+      ctx.fillRect(x, y, 8, 8);
     }
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(118, 138, 66, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.clip();
+  if (job.avatarImg) {
+    try {
+      if (meta.gray) ctx.filter = 'grayscale(100%) contrast(1.15)';
+      ctx.drawImage(job.avatarImg, 52, 72, 132, 132);
+      ctx.filter = 'none';
+    } catch {
+      ctx.filter = 'none';
+    }
+  } else {
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(52, 72, 132, 132);
+    ctx.fillStyle = '#fff';
+    ctx.font = '900 44px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(job.username.slice(1, 3).toUpperCase(), 118, 152);
+  }
+  ctx.restore();
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = meta.ink;
+  ctx.font = '900 46px system-ui, sans-serif';
+  ctx.fillText(job.username.slice(0, 18), 212, 122);
+
+  ctx.font = '800 26px system-ui, sans-serif';
+  ctx.fillText(`${meta.badge} ${meta.label} • ${job.coins} moedas`, 212, 174);
+
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(54, 246, 572, 168);
+  ctx.fillStyle = meta.ink;
+  ctx.font = '700 28px monospace';
+  ctx.fillText(`CAMADA ${job.line}/${TOTAL_LINES}  •  ${Math.round(progress * 100)}%`, 82, 315);
+  ctx.fillText(`FEED 3D • ${meta.sub.toUpperCase()}`, 82, 366);
+
+  const revealedH = Math.max(20, Math.floor(480 * progress));
+  if (revealedH < 480) {
+    ctx.fillStyle = '#f5f2eb';
+    ctx.fillRect(0, revealedH, 680, 480 - revealedH);
+    ctx.fillStyle = meta.border;
+    ctx.fillRect(0, revealedH - 6, 680, 6);
+  }
+
+  texture.needsUpdate = true;
 }
 
-// --- 8. FILA & IMPRESSÃO ---
-function updateHud() {
-    const q = document.getElementById('queue-status');
-    const t = document.getElementById('total-printed');
-    if (q) q.textContent = `Fila: ${queue.length}${isPaused ? ' (PAUSADA)' : ''}`;
-    if (t) t.textContent = `${totalImpressas} FOTOS`;
-    if (!isPrinting) setIdleOled();
-}
+function enqueueEvent(payload) {
+  const tier = normalizeTier(payload.tier, payload.coins, payload.eventClass);
+  const meta = TIER_META[tier];
+  const rawUser = String(payload.username || 'viewer').replace(/^@+/, '').trim() || 'viewer';
+  const handle = `@${rawUser}`;
 
-function enqueuePrint(payload) {
-    const tier = resolveTier(payload.tier, payload.coins, payload.eventClass);
-    const nome = sanitizeHandle(payload.username);
+  if (tier === 'comentar') {
     const now = Date.now();
+    const prev = commentCooldown.get(handle) || 0;
+    if (now - prev < COMMENT_COOLDOWN_MS) return;
+    commentCooldown.set(handle, now);
+  }
 
-    if (tier === 'comentar') {
-        const last = recentCommentUsers.get(nome) || 0;
-        if (now - last < COOLDOWN_COMENTARIO_MS) return false;
-        recentCommentUsers.set(nome, now);
-    }
+  const entry = {
+    id: ++jobSeq,
+    username: handle,
+    tier,
+    meta,
+    coins: Number(payload.coins) || meta.coins,
+    avatarUrl: payload.avatarUrl || ''
+  };
 
-    const entry = {
-        nome,
-        tier,
-        coins: Number(payload.coins) || 0,
-        badge: payload.badge || TIER_STYLE[tier].badge,
-        avatarUrl: payload.avatarUrl || '',
-        priority: TIER_PRIORITY[tier] || 1
-    };
+  const idx = queue.findIndex((x) => x.meta.prio < entry.meta.prio);
+  if (idx === -1) queue.push(entry);
+  else queue.splice(idx, 0, entry);
 
-    const idx = queue.findIndex((x) => x.priority < entry.priority);
-    if (idx === -1) queue.push(entry);
-    else queue.splice(idx, 0, entry);
+  if (queue.length > MAX_QUEUE_FRONT) queue.pop();
 
-    updateHud();
-    processNextPrint();
+  syncHud();
+  if (!currentJob && !isStartingJob && !isPaused) startNextJob();
+}
+
+const retiringJobs = [];
+
+async function startNextJob() {
+  if (currentJob || isStartingJob || isPaused || queue.length === 0) {
+    syncHud();
+    return;
+  }
+  isStartingJob = true;
+  const token = ++jobSeq;
+  const next = queue.shift();
+  syncHud();
+
+  const avatarImg = await loadImageSafe(next.avatarUrl);
+  if (token !== jobSeq || isPaused || currentJob) {
+    isStartingJob = false;
+    syncHud();
+    return;
+  }
+
+  retiringJobs.forEach((r) => { r.speed = Math.max(r.speed, 4.4); });
+
+  const surface = createJobSurface(next);
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.55, 2.5),
+    new THREE.MeshStandardMaterial({ map: surface.texture, roughness: 0.55, metalness: 0.08 })
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(0, 0.035, -0.45);
+  scene.add(mesh);
+
+  const job = {
+    ...next,
+    avatarImg,
+    surface,
+    mesh,
+    progress: 0.08,
+    line: 1,
+    lastStep: 0,
+    disposed: false
+  };
+  renderJobSurface(job, job.progress);
+
+  currentJob = job;
+  isStartingJob = false;
+  playTick(780, 0.05, 0.03);
+  syncHud();
+}
+
+function disposeJob(job) {
+  if (!job || job.disposed) return;
+  job.disposed = true;
+  scene.remove(job.mesh);
+  job.mesh.geometry.dispose();
+  job.surface?.texture?.dispose();
+  job.mesh.material.dispose();
+}
+
+// --- 6. CONTROLES & WEBSOCKET ---
+const drawer = document.getElementById('lp-drawer');
+document.getElementById('lp-toggle').onclick = () => drawer.classList.toggle('open');
+
+const handleInput = document.getElementById('lp-handle');
+const wsInput = document.getElementById('lp-ws-input');
+wsInput.value = WS_URL;
+
+try {
+  const savedHandle = localStorage.getItem(STORAGE_HANDLE_KEY) || '';
+  handleInput.value = savedHandle;
+  if (savedHandle) targetEl.textContent = `@${savedHandle}`;
+} catch {}
+
+function sendWs(obj) {
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(obj));
     return true;
+  }
+  return false;
 }
 
-function layoutFeed() {
-    const count = feedCards.length;
-    feedCards.forEach((entry, i) => {
-        const ratio = count === 1 ? 0.5 : i / (count - 1);
-        const pt = railCurve.getPoint(0.18 + ratio * 0.64);
-        const worldPt = feedGroup.localToWorld(pt.clone());
-        entry.targetPos = new THREE.Vector3(worldPt.x, worldPt.y - 0.62, worldPt.z + 0.06);
-    });
-}
+document.getElementById('lp-apply').onclick = () => {
+  const clean = handleInput.value.trim().replace(/^@+/, '');
+  if (!clean) return;
+  try { localStorage.setItem(STORAGE_HANDLE_KEY, clean); } catch {}
+  targetEl.textContent = `@${clean}`;
+  sendWs({ type: 'SET_TARGET_USER', username: clean });
+};
 
-async function processNextPrint() {
-    if (isPrinting || isPaused || queue.length === 0) {
-        if (!isPrinting) setIdleOled();
-        return;
-    }
+document.getElementById('lp-ws-apply').onclick = () => {
+  const nextUrl = wsInput.value.trim();
+  if (!nextUrl) return;
+  WS_URL = nextUrl;
+  reconnectAttempt = 0;
+  try { localStorage.setItem(STORAGE_WS_KEY, nextUrl); } catch {}
+  connectWs();
+};
 
-    isPrinting = true;
-    const item = queue.shift();
-    const style = TIER_STYLE[item.tier] || TIER_STYLE.comentar;
-    updateHud();
-    updateOled('PRINTING', item.nome.slice(0, 14), style.accent);
+const simOrder = ['comentar', 'colorida', 'especial', 'premium', 'lendaria'];
+document.getElementById('lp-sim').onclick = () => {
+  const tier = simOrder[simIndex++ % simOrder.length];
+  const sample = {
+    type: 'LAB_SIMULATE',
+    username: handleInput.value.trim() || 'Carlos',
+    coins: TIER_META[tier].coins,
+    eventClass: tier
+  };
+  if (!sendWs(sample)) enqueueEvent(sample);
+};
 
-    slotGlowMat.color.setHex(style.hex);
-    slotGlowLight.color.setHex(style.hex);
-    slotGlowLight.intensity = 4.2;
+document.getElementById('lp-clear').onclick = () => {
+  queue.length = 0;
+  jobSeq++;
+  sendWs({ type: 'CLEAR_QUEUE' });
+  syncHud();
+};
 
-    const flash = document.getElementById('flash');
-    if (flash) {
-        flash.classList.add('active');
-        setTimeout(() => flash.classList.remove('active'), 110);
-    }
-    playPrintSound();
-
-    const tex = await createCardTexture(item);
-    const mesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.16, 1.46),
-        new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.3, clearcoat: 0.25, side: THREE.DoubleSide })
-    );
-    const startPos = printerGroup.localToWorld(new THREE.Vector3(0, 1.05, -0.15));
-    const endPos = printerGroup.localToWorld(new THREE.Vector3(0, 2.15, 0.05));
-    mesh.position.copy(startPos);
-    mesh.castShadow = true;
-    scene.add(mesh);
-
-    activePrintJob = { mesh, item, style, progress: 0, startPos, endPos };
-}
-
-// --- 9. CONTROLES & WEBSOCKET ---
-let setStatus = () => {};
-
-function buildPanel() {
-    if (localStorage.getItem(STORAGE_HIDDEN_KEY) === '1') return;
-
-    const wrap = document.createElement('div');
-    wrap.style.cssText = 'position:fixed;top:14px;left:14px;z-index:40;font-family:system-ui,sans-serif;color:#f8fafc;';
-
-    const btn = document.createElement('button');
-    btn.textContent = '☰ Feed Lab';
-    btn.style.cssText = 'padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#0f172a;color:#fff;font-weight:700;cursor:pointer;';
-
-    const panel = document.createElement('div');
-    panel.style.cssText = 'display:none;margin-top:8px;width:255px;padding:12px;border-radius:12px;background:rgba(15,23,42,.92);border:1px solid rgba(255,255,255,.14);flex-direction:column;gap:8px;';
-
-    const input = document.createElement('input');
-    input.placeholder = '@ da live';
-    input.value = localStorage.getItem(STORAGE_HANDLE_KEY) || '';
-    input.style.cssText = 'padding:7px 9px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;';
-
-    const applyBtn = document.createElement('button');
-    applyBtn.textContent = 'Aplicar @';
-    applyBtn.style.cssText = 'padding:8px;border-radius:8px;border:0;background:#38bdf8;color:#020617;font-weight:800;cursor:pointer;';
-
-    const simBtn = document.createElement('button');
-    simBtn.textContent = 'Simular faixa';
-    simBtn.style.cssText = 'padding:7px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;cursor:pointer;';
-
-    const pauseBtn = document.createElement('button');
-    pauseBtn.textContent = isPaused ? 'Retomar fila' : 'Pausar fila';
-    pauseBtn.style.cssText = 'padding:7px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;cursor:pointer;';
-
-    const clearBtn = document.createElement('button');
-    clearBtn.textContent = 'Limpar fila';
-    clearBtn.style.cssText = 'padding:7px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;cursor:pointer;';
-
-    const status = document.createElement('div');
-    status.style.cssText = 'font-size:11px;color:#cbd5e1;word-break:break-word;';
-    setStatus = (txt) => { status.textContent = txt; };
-
-    let open = localStorage.getItem(STORAGE_OPEN_KEY) === '1';
-    panel.style.display = open ? 'flex' : 'none';
-    btn.onclick = () => {
-        open = !open;
-        panel.style.display = open ? 'flex' : 'none';
-        localStorage.setItem(STORAGE_OPEN_KEY, open ? '1' : '0');
-    };
-
-    const sendWs = (obj) => {
-        if (activeSocket && activeSocket.readyState === WebSocket.OPEN) {
-            activeSocket.send(JSON.stringify(obj));
-            return true;
-        }
-        return false;
-    };
-
-    applyBtn.onclick = () => {
-        const clean = input.value.trim().replace(/^@+/, '');
-        if (!clean) return;
-        localStorage.setItem(STORAGE_HANDLE_KEY, clean);
-        setStatus(sendWs({ type: 'SET_TARGET_USER', username: clean }) ? `Enviado @${clean}` : `Salvo @${clean} (offline)`);
-    };
-
-    let simIdx = 0;
-    const tiers = ['comentar', 'colorida', 'especial', 'premium', 'lendaria'];
-    simBtn.onclick = () => {
-        const tier = tiers[simIdx++ % tiers.length];
-        const sample = {
-            type: 'LAB_SIMULATE',
-            username: input.value.trim() || 'lab_viewer',
-            coins: TIER_STYLE[tier].coins,
-            eventClass: tier
-        };
-        if (!sendWs(sample)) enqueuePrint(sample);
-    };
-
-    pauseBtn.onclick = () => {
-        isPaused = !isPaused;
-        localStorage.setItem(STORAGE_PAUSED_KEY, isPaused ? '1' : '0');
-        pauseBtn.textContent = isPaused ? 'Retomar fila' : 'Pausar fila';
-        sendWs({ type: 'SET_PAUSED', paused: isPaused });
-        updateHud();
-        if (!isPaused) processNextPrint();
-    };
-
-    clearBtn.onclick = () => {
-        queue.length = 0;
-        updateHud();
-        sendWs({ type: 'CLEAR_QUEUE' });
-    };
-
-    panel.append(input, applyBtn, simBtn, pauseBtn, clearBtn, status);
-    wrap.append(btn, panel);
-    document.body.appendChild(wrap);
-}
-buildPanel();
+pauseBtn.onclick = () => {
+  isPaused = !isPaused;
+  try { localStorage.setItem(STORAGE_PAUSED_KEY, isPaused ? '1' : '0'); } catch {}
+  sendWs({ type: 'SET_PAUSED', paused: isPaused });
+  syncHud();
+  if (!isPaused && !currentJob && !isStartingJob) startNextJob();
+};
 
 function connectWs() {
-    clearTimeout(reconnectTimer);
-    setStatus(`Conectando ${WS_URL}...`);
+  clearTimeout(reconnectTimer);
+  if (socket) {
+    socket.onopen = null;
+    socket.onmessage = null;
+    socket.onclose = null;
+    socket.onerror = null;
+    try { socket.close(); } catch {}
+  }
 
-    const ws = new WebSocket(WS_URL);
-    activeSocket = ws;
+  const mixedWarning = (window.location.protocol === 'https:' && WS_URL.startsWith('ws://'))
+    ? ' (aviso: HTTPS pode bloquear ws://)'
+    : '';
+  wsStatusEl.textContent = `Conectando ${WS_URL}…${mixedWarning}`;
 
-    ws.addEventListener('open', () => {
-        setStatus(`WS conectado: ${WS_URL}`);
-        const saved = localStorage.getItem(STORAGE_HANDLE_KEY);
-        if (saved) ws.send(JSON.stringify({ type: 'SET_TARGET_USER', username: saved }));
-        ws.send(JSON.stringify({ type: 'SET_PAUSED', paused: isPaused }));
-    });
+  const ws = new WebSocket(WS_URL);
+  socket = ws;
 
-    ws.addEventListener('message', (ev) => {
-        try {
-            const msg = JSON.parse(ev.data);
-            if (msg.type === 'TARGET_USER_STATUS' && msg.username) {
-                localStorage.setItem(STORAGE_HANDLE_KEY, msg.username);
-                setStatus(`Alvo: @${msg.username}`);
-            } else if (msg.type === 'SET_PAUSED') {
-                isPaused = Boolean(msg.paused);
-                localStorage.setItem(STORAGE_PAUSED_KEY, isPaused ? '1' : '0');
-                updateHud();
-                if (!isPaused) processNextPrint();
-            } else if (msg.type === 'CLEAR_QUEUE') {
-                queue.length = 0;
-                updateHud();
-            } else if (msg.type === 'LIVE_PRINTER_EVENT') {
-                enqueuePrint(msg);
-            }
-        } catch {}
-    });
+  ws.onopen = () => {
+    reconnectAttempt = 0;
+    wsStatusEl.textContent = `Conectado: ${WS_URL}`;
+    let saved = '';
+    try { saved = localStorage.getItem(STORAGE_HANDLE_KEY) || ''; } catch {}
+    if (saved) ws.send(JSON.stringify({ type: 'SET_TARGET_USER', username: saved }));
+    ws.send(JSON.stringify({ type: 'SET_PAUSED', paused: isPaused }));
+  };
 
-    ws.addEventListener('close', () => {
-        setStatus(`WS fechado — reconectando...`);
-        reconnectTimer = setTimeout(connectWs, 2500);
-    });
+  ws.onmessage = (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'TARGET_USER_STATUS' && msg.username) {
+        targetEl.textContent = `@${msg.username}`;
+        try { localStorage.setItem(STORAGE_HANDLE_KEY, msg.username); } catch {}
+      } else if (msg.type === 'SET_PAUSED') {
+        isPaused = Boolean(msg.paused);
+        try { localStorage.setItem(STORAGE_PAUSED_KEY, isPaused ? '1' : '0'); } catch {}
+        syncHud();
+        if (!isPaused && !currentJob && !isStartingJob) startNextJob();
+      } else if (msg.type === 'CLEAR_QUEUE') {
+        queue.length = 0;
+        jobSeq++;
+        syncHud();
+      } else if (msg.type === 'LIVE_PRINTER_EVENT') {
+        enqueueEvent(msg);
+      }
+    } catch {}
+  };
 
-    ws.addEventListener('error', () => {
-        setStatus(`Erro WS em ${WS_URL}`);
-    });
+  ws.onclose = () => {
+    const delay = Math.min(12000, 2000 * Math.pow(1.6, reconnectAttempt++));
+    wsStatusEl.textContent = `Desconectado — reconectando em ${Math.round(delay / 1000)}s…${mixedWarning}`;
+    reconnectTimer = setTimeout(connectWs, delay);
+  };
+
+  ws.onerror = () => {
+    wsStatusEl.textContent = `Erro WS em ${WS_URL}${mixedWarning}`;
+  };
 }
 connectWs();
 
-// --- 10. LOOP ---
+// --- 7. LOOP ---
 const clock = new THREE.Clock();
 
 function animate() {
-    requestAnimationFrame(animate);
-    const dt = Math.min(clock.getDelta(), 0.05);
-    const elapsed = clock.getElapsedTime();
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.getElapsedTime();
 
-    for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.userData.life -= dt * 0.9;
-        if (p.userData.life <= 0) {
-            scene.remove(p);
-            p.geometry.dispose();
-            p.material.dispose();
-            particles.splice(i, 1);
-            continue;
-        }
-        p.userData.vel.y -= 6.5 * dt;
-        p.position.addScaledVector(p.userData.vel, dt);
-        p.rotation.x += p.userData.rot.x * dt;
-        p.rotation.y += p.userData.rot.y * dt;
-        p.material.opacity = p.userData.life;
+  head.position.x = Math.sin(t * 8.0) * 2.25;
+
+  if (currentJob && !isPaused) {
+    currentJob.progress = Math.min(1, currentJob.progress + dt * 0.17);
+    currentJob.line = Math.min(TOTAL_LINES, Math.max(1, Math.ceil(currentJob.progress * TOTAL_LINES)));
+    paperTex.offset.y -= dt * 0.24;
+    currentJob.mesh.position.z = -0.45 + currentJob.progress * 2.55;
+
+    const step = Math.floor(currentJob.progress * TOTAL_LINES);
+    if (step !== currentJob.lastStep) {
+      currentJob.lastStep = step;
+      playTick(520 + step * 28, 0.025, 0.018);
+      renderJobSurface(currentJob, currentJob.progress);
     }
 
-    if (activePrintJob) {
-        const job = activePrintJob;
-        job.progress = Math.min(1, job.progress + dt * 0.65);
-        job.mesh.position.lerpVectors(job.startPos, job.endPos, job.progress);
-        if (job.progress >= 1) {
-            while (feedCards.length >= MAX_FEED_CARDS) {
-                const old = feedCards.shift();
-                scene.remove(old.mesh);
-                old.mesh.geometry.dispose();
-                old.mesh.material.map?.dispose();
-                old.mesh.material.dispose();
-            }
-            const entry = {
-                mesh: job.mesh,
-                targetPos: job.mesh.position.clone(),
-                phase: Math.random() * Math.PI * 2
-            };
-            feedCards.push(entry);
-            layoutFeed();
-            spawnParticles(entry.targetPos, job.style.hex, 20);
+    syncHud();
 
-            totalImpressas += 1;
-            activePrintJob = null;
-            slotGlowLight.intensity = 0;
-            isPrinting = false;
-            updateHud();
-            clearTimeout(nextPrintTimer);
-            nextPrintTimer = setTimeout(processNextPrint, INTER_PRINT_DELAY_MS);
-        }
+    if (currentJob.progress >= 1) {
+      totalPrinted += 1;
+      playTick(1040, 0.12, 0.04);
+      spawnBurst(currentJob.mesh.position, currentJob.meta.accent, 20);
+      currentJob.mesh.position.y = 0.015;
+      retiringJobs.push({ job: currentJob, speed: 1.8 });
+      currentJob = null;
+      syncHud();
+      startNextJob();
     }
+  }
 
-    feedCards.forEach((c) => {
-        c.mesh.position.lerp(c.targetPos, Math.min(1, dt * 5));
-        c.mesh.scale.lerp(new THREE.Vector3(0.84, 0.84, 0.84), Math.min(1, dt * 5));
-        c.mesh.rotation.z = Math.sin(elapsed * 1.6 + c.phase) * 0.04;
-    });
+  for (let i = retiringJobs.length - 1; i >= 0; i--) {
+    const r = retiringJobs[i];
+    r.job.mesh.position.z += dt * r.speed;
+    if (r.job.mesh.position.z >= EJECT_Z_LIMIT) {
+      disposeJob(r.job);
+      retiringJobs.splice(i, 1);
+    }
+  }
 
-    controls.update();
-    renderer.render(scene, camera);
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.userData.life -= dt * 1.1;
+    if (p.userData.life <= 0) {
+      scene.remove(p);
+      p.geometry.dispose();
+      p.material.dispose();
+      particles.splice(i, 1);
+      continue;
+    }
+    p.userData.vy -= 7.5 * dt;
+    p.position.x += p.userData.vx * dt;
+    p.position.y = Math.max(0.05, p.position.y + p.userData.vy * dt);
+    p.position.z += p.userData.vz * dt;
+    p.rotation.x += dt * 6;
+    p.rotation.y += dt * 5;
+    p.material.opacity = p.userData.life;
+  }
+
+  renderer.render(scene, camera);
 }
 
-window.addEventListener('resize', () => {
-    const cfg = getCameraConfig();
-    camera.fov = cfg.fov;
-    camera.position.set(...cfg.pos);
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-});
-
+window.addEventListener('resize', updateCamera);
+syncHud();
 animate();
